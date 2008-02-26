@@ -1,3 +1,9 @@
+python-pylibacl (0.3.0-1) unstable; urgency=low
+
+  * New Upstream Version
+
+ -- Iustin Pop <iusty@k1024.org>  Tue, 26 Feb 2008 21:21:28 +0100
+
 python-pylibacl (0.2.2-1) unstable; urgency=low
 
   * New upstream release (add support for building on GNU/kFreeBSD, removes
