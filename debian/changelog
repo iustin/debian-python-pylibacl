@@ -1,8 +1,9 @@
 python-pylibacl (0.3.0-1) unstable; urgency=low
 
-  * New Upstream Version
+  * New Upstream Version (more functionality implemented from libacl)
+  * Fix lintian warnings
 
- -- Iustin Pop <iusty@k1024.org>  Tue, 26 Feb 2008 21:21:28 +0100
+ -- Iustin Pop <iusty@k1024.org>  Tue, 26 Feb 2008 21:59:12 +0100
 
 python-pylibacl (0.2.2-1) unstable; urgency=low
 
