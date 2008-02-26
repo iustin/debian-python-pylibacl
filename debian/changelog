@@ -1,0 +1,36 @@
+python-pylibacl (0.2.2-1) unstable; urgency=low
+
+  * New upstream release (add support for building on GNU/kFreeBSD, removes
+    some warnings) (Closes: #401316).
+  * Acknowledge NMU by Pierre Habouzit. Thanks! (Closes: #373342).
+
+ -- Iustin Pop <iusty@k1024.org>  Sun,  3 Dec 2006 13:56:24 +0100
+
+python-pylibacl (0.2.1-3.1) unstable; urgency=low
+
+  * Non-maintainer upload.
+  * Update package for the last python policy (Closes: #373342).
+
+ -- Pierre Habouzit <madcoder@debian.org>  Sun,  2 Jul 2006 15:07:24 +0200
+
+python-pylibacl (0.2.1-3) unstable; urgency=low
+
+  * Stop building python 2.2 packages (closes: #351149)
+  * Start building python 2.4 packages
+  * Updated standards version to 3.6.2 (no changes)
+  * Updated FSF address in copyright file
+
+ -- Iustin Pop <iusty@k1024.org>  Wed, 22 Feb 2006 13:13:14 +0200
+
+python-pylibacl (0.2.1-2) unstable; urgency=low
+
+  * Fixed missing dependency on python (closes: #258483)
+  * Updates to standards version 3.6.1
+
+ -- Iustin Pop <iusty@k1024.org>  Sun, 11 Jul 2004 02:14:01 +0300
+
+python-pylibacl (0.2.1-1) unstable; urgency=low
+
+  * Initial Release.
+
+ -- Iustin Pop <iusty@k1024.org>  Tue, 16 Sep 2003 21:49:37 +0300
