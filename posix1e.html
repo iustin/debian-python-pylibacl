@@ -1,0 +1,414 @@
+
+<!doctype html PUBLIC "-//W3C//DTD HTML 4.0 Transitional//EN">
+<html><head><title>Python: module posix1e</title>
+<style type="text/css"><!--
+TT { font-family: lucidatypewriter, lucida console, courier }
+--></style></head><body bgcolor="#f0f0f8">
+
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="heading">
+<tr bgcolor="#7799ee">
+<td valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial">&nbsp;<br><big><big><strong>posix1e</strong></big></big></font></td
+><td align=right valign=bottom
+><font color="#ffffff" face="helvetica, arial"><a href=".">index</a><br><a href="file:/home/iusty/work/pylibacl/build/lib.linux-i686-2.2/posix1e.so">/home/iusty/work/pylibacl/build/lib.linux-i686-2.2/posix1e.so</a></font></td></tr></table>
+    <p><tt>POSIX.1e&nbsp;ACLs&nbsp;manipulation<br>
+&nbsp;<br>
+This&nbsp;module&nbsp;provides&nbsp;support&nbsp;for&nbsp;manipulating&nbsp;POSIX.1e&nbsp;ACLS<br>
+&nbsp;<br>
+Depending&nbsp;on&nbsp;the&nbsp;operating&nbsp;system&nbsp;support&nbsp;for&nbsp;POSIX.1e,&nbsp;<br>
+the&nbsp;<a href="#ACL">ACL</a>&nbsp;type&nbsp;will&nbsp;have&nbsp;more&nbsp;or&nbsp;less&nbsp;capabilities:<br>
+&nbsp;&nbsp;-&nbsp;level&nbsp;1,&nbsp;only&nbsp;basic&nbsp;support,&nbsp;you&nbsp;can&nbsp;create<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ACLs&nbsp;from&nbsp;files&nbsp;and&nbsp;text&nbsp;descriptions;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;once&nbsp;created,&nbsp;the&nbsp;type&nbsp;is&nbsp;immutable<br>
+&nbsp;&nbsp;-&nbsp;level&nbsp;2,&nbsp;complete&nbsp;support,&nbsp;you&nbsp;can&nbsp;alter<br>
+&nbsp;&nbsp;&nbsp;&nbsp;the&nbsp;<a href="#ACL">ACL</a>&nbsp;once&nbsp;it&nbsp;is&nbsp;created<br>
+&nbsp;<br>
+Also,&nbsp;in&nbsp;level&nbsp;2,&nbsp;more&nbsp;types&nbsp;are&nbsp;available,&nbsp;corresponding<br>
+to&nbsp;acl_entry_t&nbsp;(<a href="#Entry">Entry</a>&nbsp;type),&nbsp;acl_permset_t&nbsp;(<a href="#Permset">Permset</a>&nbsp;type).<br>
+&nbsp;<br>
+Example:<br>
+&gt;&gt;&gt;&nbsp;import&nbsp;posix1e<br>
+&gt;&gt;&gt;&nbsp;acl1&nbsp;=&nbsp;posix1e.<a href="#ACL">ACL</a>(file="file.txt")&nbsp;<br>
+&gt;&gt;&gt;&nbsp;print&nbsp;acl1<br>
+user::rw-<br>
+group::rw-<br>
+other::r--<br>
+&nbsp;<br>
+&gt;&gt;&gt;&nbsp;b&nbsp;=&nbsp;posix1e.<a href="#ACL">ACL</a>(text="u::rx,g::-,o::-")<br>
+&gt;&gt;&gt;&nbsp;print&nbsp;b<br>
+user::r-x<br>
+group::---<br>
+other::---<br>
+&nbsp;<br>
+&gt;&gt;&gt;&nbsp;b.applyto("file.txt")<br>
+&gt;&gt;&gt;&nbsp;print&nbsp;posix1e.<a href="#ACL">ACL</a>(file="file.txt")<br>
+user::r-x<br>
+group::---<br>
+other::---<br>
+&nbsp;<br>
+&gt;&gt;&gt;</tt></p>
+
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#ee77aa">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial"><big><strong>Classes</strong></big></font></td></tr>
+    
+<tr><td bgcolor="#ee77aa"><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td><td>&nbsp;&nbsp;</td>
+<td width="100%"><dl>
+<dt><font face="helvetica, arial"><a href="__builtin__.html#object">__builtin__.object</a>
+</font></dt><dd>
+<dl>
+<dt><font face="helvetica, arial"><a href="posix1e.html#ACL">ACL</a>
+</font></dt><dt><font face="helvetica, arial"><a href="posix1e.html#Entry">Entry</a>
+</font></dt><dt><font face="helvetica, arial"><a href="posix1e.html#Permset">Permset</a>
+</font></dt></dl>
+</dd>
+</dl>
+ 
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#ffc8d8">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#000000" face="helvetica, arial"><a name="ACL">class <strong>ACL</strong></a>(<a href="__builtin__.html#object">__builtin__.object</a>)</font></td></tr>
+    
+<tr bgcolor="#ffc8d8"><td rowspan=2><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td>
+<td colspan=2><tt>Type&nbsp;which&nbsp;represents&nbsp;a&nbsp;POSIX&nbsp;<a href="#ACL">ACL</a><br>
+&nbsp;<br>
+Parameters:<br>
+&nbsp;&nbsp;Only&nbsp;one&nbsp;keword&nbsp;parameter&nbsp;should&nbsp;be&nbsp;provided:<br>
+&nbsp;&nbsp;-&nbsp;file="...",&nbsp;meaning&nbsp;create&nbsp;<a href="#ACL">ACL</a>&nbsp;representing<br>
+&nbsp;&nbsp;&nbsp;&nbsp;the&nbsp;access&nbsp;<a href="#ACL">ACL</a>&nbsp;of&nbsp;that&nbsp;file<br>
+&nbsp;&nbsp;-&nbsp;filedef="...",&nbsp;meaning&nbsp;create&nbsp;<a href="#ACL">ACL</a>&nbsp;representing<br>
+&nbsp;&nbsp;&nbsp;&nbsp;the&nbsp;default&nbsp;<a href="#ACL">ACL</a>&nbsp;of&nbsp;that&nbsp;directory<br>
+&nbsp;&nbsp;-&nbsp;fd=&lt;int&gt;,&nbsp;meaning&nbsp;create&nbsp;<a href="#ACL">ACL</a>&nbsp;representing<br>
+&nbsp;&nbsp;&nbsp;&nbsp;the&nbsp;access&nbsp;<a href="#ACL">ACL</a>&nbsp;of&nbsp;that&nbsp;file&nbsp;descriptor<br>
+&nbsp;&nbsp;-&nbsp;text="...",&nbsp;meaning&nbsp;create&nbsp;<a href="#ACL">ACL</a>&nbsp;from&nbsp;a&nbsp;<br>
+&nbsp;&nbsp;&nbsp;&nbsp;textual&nbsp;description<br>
+&nbsp;&nbsp;-&nbsp;acl=&lt;<a href="#ACL">ACL</a>&nbsp;instance&gt;,&nbsp;meaning&nbsp;create&nbsp;a&nbsp;copy<br>
+&nbsp;&nbsp;&nbsp;&nbsp;of&nbsp;an&nbsp;existing&nbsp;<a href="#ACL">ACL</a>&nbsp;instance<br>
+If&nbsp;no&nbsp;parameters&nbsp;are&nbsp;passed,&nbsp;create&nbsp;an&nbsp;empty&nbsp;<a href="#ACL">ACL</a>;&nbsp;this<br>
+makes&nbsp;sense&nbsp;only&nbsp;when&nbsp;your&nbsp;OS&nbsp;supports&nbsp;<a href="#ACL">ACL</a>&nbsp;modification<br>
+&nbsp;(i.e.&nbsp;it&nbsp;implements&nbsp;full&nbsp;POSIX.1e&nbsp;support)<br>&nbsp;</tt></td></tr>
+<tr><td>&nbsp;&nbsp;</td>
+<td width="100%">Methods defined here:<br>
+<dl><dt><a name="ACL-__getstate__"><strong>__getstate__</strong></a>(...)</dt><dd><tt>Dumps&nbsp;the&nbsp;<a href="#ACL">ACL</a>&nbsp;to&nbsp;an&nbsp;external&nbsp;format.</tt></dd></dl>
+
+<dl><dt><a name="ACL-__init__"><strong>__init__</strong></a>(...)</dt><dd><tt>x.<a href="#ACL-__init__">__init__</a>(...)&nbsp;initializes&nbsp;x;&nbsp;see&nbsp;x.__class__.__doc__&nbsp;for&nbsp;signature</tt></dd></dl>
+
+<dl><dt><a name="ACL-__iter__"><strong>__iter__</strong></a>(...)</dt><dd><tt>x.<a href="#ACL-__iter__">__iter__</a>()&nbsp;&lt;==&gt;&nbsp;iter(x)</tt></dd></dl>
+
+<dl><dt><a name="ACL-__setstate__"><strong>__setstate__</strong></a>(...)</dt><dd><tt>Loads&nbsp;the&nbsp;<a href="#ACL">ACL</a>&nbsp;from&nbsp;an&nbsp;external&nbsp;format.</tt></dd></dl>
+
+<dl><dt><a name="ACL-__str__"><strong>__str__</strong></a>(...)</dt><dd><tt>x.<a href="#ACL-__str__">__str__</a>()&nbsp;&lt;==&gt;&nbsp;str(x)</tt></dd></dl>
+
+<dl><dt><a name="ACL-append"><strong>append</strong></a>(...)</dt><dd><tt>Append&nbsp;a&nbsp;new&nbsp;<a href="#Entry">Entry</a>&nbsp;to&nbsp;the&nbsp;<a href="#ACL">ACL</a>&nbsp;and&nbsp;return&nbsp;it.<br>
+&nbsp;<br>
+This&nbsp;is&nbsp;a&nbsp;convenience&nbsp;function&nbsp;to&nbsp;create&nbsp;a&nbsp;new&nbsp;<a href="#Entry">Entry</a>&nbsp;<br>
+and&nbsp;append&nbsp;it&nbsp;to&nbsp;the&nbsp;<a href="#ACL">ACL</a>.<br>
+If&nbsp;a&nbsp;parameter&nbsp;of&nbsp;type&nbsp;<a href="#Entry">Entry</a>&nbsp;instance&nbsp;is&nbsp;given,&nbsp;the&nbsp;<br>
+entry&nbsp;will&nbsp;be&nbsp;a&nbsp;copy&nbsp;of&nbsp;that&nbsp;one&nbsp;(as&nbsp;if&nbsp;copied&nbsp;with&nbsp;<br>
+<a href="#Entry">Entry</a>.copy()),&nbsp;otherwise,&nbsp;the&nbsp;new&nbsp;entry&nbsp;will&nbsp;be&nbsp;empty.</tt></dd></dl>
+
+<dl><dt><a name="ACL-applyto"><strong>applyto</strong></a>(...)</dt><dd><tt>Apply&nbsp;the&nbsp;<a href="#ACL">ACL</a>&nbsp;to&nbsp;a&nbsp;file&nbsp;or&nbsp;filehandle.<br>
+&nbsp;<br>
+Parameters:<br>
+&nbsp;&nbsp;-&nbsp;either&nbsp;a&nbsp;filename&nbsp;or&nbsp;a&nbsp;file-like&nbsp;<a href="__builtin__.html#object">object</a>&nbsp;or&nbsp;an&nbsp;integer;&nbsp;this<br>
+&nbsp;&nbsp;&nbsp;&nbsp;represents&nbsp;the&nbsp;filesystem&nbsp;<a href="__builtin__.html#object">object</a>&nbsp;on&nbsp;which&nbsp;to&nbsp;act<br>
+&nbsp;&nbsp;-&nbsp;optional&nbsp;flag&nbsp;representing&nbsp;the&nbsp;type&nbsp;of&nbsp;<a href="#ACL">ACL</a>&nbsp;to&nbsp;set,&nbsp;either<br>
+&nbsp;&nbsp;&nbsp;&nbsp;ACL_TYPE_ACCESS&nbsp;(default)&nbsp;or&nbsp;ACL_TYPE_DEFAULT</tt></dd></dl>
+
+<dl><dt><a name="ACL-calc_mask"><strong>calc_mask</strong></a>(...)</dt><dd><tt>Compute&nbsp;the&nbsp;file&nbsp;group&nbsp;class&nbsp;mask.<br>
+&nbsp;<br>
+The&nbsp;<a href="#ACL-calc_mask">calc_mask</a>()&nbsp;method&nbsp;calculates&nbsp;and&nbsp;sets&nbsp;the&nbsp;permissions&nbsp;<br>
+associated&nbsp;with&nbsp;the&nbsp;ACL_MASK&nbsp;<a href="#Entry">Entry</a>&nbsp;of&nbsp;the&nbsp;<a href="#ACL">ACL</a>.<br>
+The&nbsp;value&nbsp;of&nbsp;the&nbsp;new&nbsp;permissions&nbsp;is&nbsp;the&nbsp;union&nbsp;of&nbsp;the&nbsp;permissions&nbsp;<br>
+granted&nbsp;by&nbsp;all&nbsp;entries&nbsp;of&nbsp;tag&nbsp;type&nbsp;ACL_GROUP,&nbsp;ACL_GROUP_OBJ,&nbsp;or&nbsp;<br>
+ACL_USER.&nbsp;&nbsp;If&nbsp;the&nbsp;<a href="#ACL">ACL</a>&nbsp;already&nbsp;contains&nbsp;an&nbsp;ACL_MASK&nbsp;entry,&nbsp;its&nbsp;<br>
+permissions&nbsp;are&nbsp;overwritten;&nbsp;if&nbsp;it&nbsp;does&nbsp;not&nbsp;contain&nbsp;an&nbsp;ACL_MASK&nbsp;<br>
+<a href="#Entry">Entry</a>,&nbsp;one&nbsp;is&nbsp;added.<br>
+&nbsp;<br>
+The&nbsp;order&nbsp;of&nbsp;existing&nbsp;entries&nbsp;in&nbsp;the&nbsp;<a href="#ACL">ACL</a>&nbsp;is&nbsp;undefined&nbsp;after&nbsp;this&nbsp;<br>
+function.</tt></dd></dl>
+
+<dl><dt><a name="ACL-delete_entry"><strong>delete_entry</strong></a>(...)</dt><dd><tt>Deletes&nbsp;an&nbsp;entry&nbsp;from&nbsp;the&nbsp;<a href="#ACL">ACL</a>.<br>
+&nbsp;<br>
+Note:&nbsp;Only&nbsp;with&nbsp;level&nbsp;2<br>
+Parameters:<br>
+&nbsp;-&nbsp;the&nbsp;<a href="#Entry">Entry</a>&nbsp;<a href="__builtin__.html#object">object</a>&nbsp;which&nbsp;should&nbsp;be&nbsp;deleted;&nbsp;note&nbsp;that&nbsp;after<br>
+&nbsp;&nbsp;&nbsp;this&nbsp;function&nbsp;is&nbsp;called,&nbsp;that&nbsp;<a href="__builtin__.html#object">object</a>&nbsp;is&nbsp;unusable&nbsp;any&nbsp;longer<br>
+&nbsp;&nbsp;&nbsp;and&nbsp;should&nbsp;be&nbsp;deleted</tt></dd></dl>
+
+<dl><dt><a name="ACL-next"><strong>next</strong></a>(...)</dt><dd><tt>x.<a href="#ACL-next">next</a>()&nbsp;-&gt;&nbsp;the&nbsp;next&nbsp;value,&nbsp;or&nbsp;raise&nbsp;StopIteration</tt></dd></dl>
+
+<dl><dt><a name="ACL-valid"><strong>valid</strong></a>(...)</dt><dd><tt>Test&nbsp;the&nbsp;<a href="#ACL">ACL</a>&nbsp;for&nbsp;validity.<br>
+&nbsp;<br>
+This&nbsp;method&nbsp;tests&nbsp;the&nbsp;<a href="#ACL">ACL</a>&nbsp;to&nbsp;see&nbsp;if&nbsp;it&nbsp;is&nbsp;a&nbsp;valid&nbsp;<a href="#ACL">ACL</a><br>
+in&nbsp;terms&nbsp;of&nbsp;the&nbsp;filesystem.&nbsp;More&nbsp;precisely,&nbsp;it&nbsp;checks:<br>
+A&nbsp;valid&nbsp;<a href="#ACL">ACL</a>&nbsp;contains&nbsp;exactly&nbsp;one&nbsp;entry&nbsp;with&nbsp;each&nbsp;of&nbsp;the&nbsp;ACL_USER_OBJ,<br>
+ACL_GROUP_OBJ,&nbsp;and&nbsp;ACL_OTHER&nbsp;tag&nbsp;types.&nbsp;Entries&nbsp;with&nbsp;ACL_USER&nbsp;and<br>
+ACL_GROUP&nbsp;tag&nbsp;types&nbsp;may&nbsp;appear&nbsp;zero&nbsp;or&nbsp;more&nbsp;times&nbsp;in&nbsp;an&nbsp;<a href="#ACL">ACL</a>.&nbsp;An&nbsp;<a href="#ACL">ACL</a>&nbsp;that<br>
+contains&nbsp;entries&nbsp;of&nbsp;ACL_USER&nbsp;or&nbsp;ACL_GROUP&nbsp;tag&nbsp;types&nbsp;must&nbsp;contain&nbsp;exactly<br>
+one&nbsp;entry&nbsp;of&nbsp;the&nbsp;ACL_MASK&nbsp;tag&nbsp;type.&nbsp;If&nbsp;an&nbsp;<a href="#ACL">ACL</a>&nbsp;contains&nbsp;no&nbsp;entries&nbsp;of<br>
+ACL_USER&nbsp;or&nbsp;ACL_GROUP&nbsp;tag&nbsp;types,&nbsp;the&nbsp;ACL_MASK&nbsp;entry&nbsp;is&nbsp;optional.<br>
+&nbsp;<br>
+All&nbsp;user&nbsp;ID&nbsp;qualifiers&nbsp;must&nbsp;be&nbsp;unique&nbsp;among&nbsp;all&nbsp;entries&nbsp;of&nbsp;ACL_USER&nbsp;tag<br>
+type,&nbsp;and&nbsp;all&nbsp;group&nbsp;IDs&nbsp;must&nbsp;be&nbsp;unique&nbsp;among&nbsp;all&nbsp;entries&nbsp;of&nbsp;ACL_GROUP&nbsp;tag<br>
+type.<br>
+&nbsp;<br>
+The&nbsp;method&nbsp;will&nbsp;return&nbsp;1&nbsp;for&nbsp;a&nbsp;valid&nbsp;<a href="#ACL">ACL</a>&nbsp;and&nbsp;0&nbsp;for&nbsp;an&nbsp;invalid&nbsp;one.<br>
+This&nbsp;has&nbsp;been&nbsp;chosen&nbsp;because&nbsp;the&nbsp;specification&nbsp;for&nbsp;acl_valid&nbsp;in&nbsp;POSIX.1e<br>
+documents&nbsp;only&nbsp;one&nbsp;possible&nbsp;value&nbsp;for&nbsp;errno&nbsp;in&nbsp;case&nbsp;of&nbsp;an&nbsp;invalid&nbsp;<a href="#ACL">ACL</a>,&nbsp;<br>
+so&nbsp;we&nbsp;can't&nbsp;differentiate&nbsp;between&nbsp;classes&nbsp;of&nbsp;errors.&nbsp;Other&nbsp;suggestions&nbsp;<br>
+are&nbsp;welcome.</tt></dd></dl>
+
+<hr>
+Data and non-method functions defined here:<br>
+<dl><dt><strong>__doc__</strong> = 'Type which represents a POSIX ACL<font color="#c040c0">\n\n</font>Parameters:<font color="#c040c0">\n</font> ...tion<font color="#c040c0">\n</font> (i.e. it implements full POSIX.1e support)<font color="#c040c0">\n</font>'<dd><tt>str(<a href="__builtin__.html#object">object</a>)&nbsp;-&gt;&nbsp;string<br>
+&nbsp;<br>
+Return&nbsp;a&nbsp;nice&nbsp;string&nbsp;representation&nbsp;of&nbsp;the&nbsp;<a href="__builtin__.html#object">object</a>.<br>
+If&nbsp;the&nbsp;argument&nbsp;is&nbsp;a&nbsp;string,&nbsp;the&nbsp;return&nbsp;value&nbsp;is&nbsp;the&nbsp;same&nbsp;<a href="__builtin__.html#object">object</a>.</tt></dl>
+
+<dl><dt><strong>__new__</strong> = &lt;built-in method __new__ of type object&gt;<dd><tt>T.<a href="#ACL-__new__">__new__</a>(S,&nbsp;...)&nbsp;-&gt;&nbsp;a&nbsp;new&nbsp;<a href="__builtin__.html#object">object</a>&nbsp;with&nbsp;type&nbsp;S,&nbsp;a&nbsp;subtype&nbsp;of&nbsp;T</tt></dl>
+
+<hr>
+Methods inherited from <a href="__builtin__.html#object">__builtin__.object</a>:<br>
+<dl><dt><a name="ACL-__delattr__"><strong>__delattr__</strong></a>(...)</dt><dd><tt>x.<a href="#ACL-__delattr__">__delattr__</a>('name')&nbsp;&lt;==&gt;&nbsp;del&nbsp;x.name</tt></dd></dl>
+
+<dl><dt><a name="ACL-__getattribute__"><strong>__getattribute__</strong></a>(...)</dt><dd><tt>x.<a href="#ACL-__getattribute__">__getattribute__</a>('name')&nbsp;&lt;==&gt;&nbsp;x.name</tt></dd></dl>
+
+<dl><dt><a name="ACL-__hash__"><strong>__hash__</strong></a>(...)</dt><dd><tt>x.<a href="#ACL-__hash__">__hash__</a>()&nbsp;&lt;==&gt;&nbsp;hash(x)</tt></dd></dl>
+
+<dl><dt><a name="ACL-__reduce__"><strong>__reduce__</strong></a>(...)</dt><dd><tt>helper&nbsp;for&nbsp;pickle</tt></dd></dl>
+
+<dl><dt><a name="ACL-__repr__"><strong>__repr__</strong></a>(...)</dt><dd><tt>x.<a href="#ACL-__repr__">__repr__</a>()&nbsp;&lt;==&gt;&nbsp;repr(x)</tt></dd></dl>
+
+<dl><dt><a name="ACL-__setattr__"><strong>__setattr__</strong></a>(...)</dt><dd><tt>x.<a href="#ACL-__setattr__">__setattr__</a>('name',&nbsp;value)&nbsp;&lt;==&gt;&nbsp;x.name&nbsp;=&nbsp;value</tt></dd></dl>
+
+<hr>
+Data and non-method functions inherited from <a href="__builtin__.html#object">__builtin__.object</a>:<br>
+<dl><dt><strong>__class__</strong> = &lt;type 'type'&gt;<dd><tt>the&nbsp;<a href="__builtin__.html#object">object</a>'s&nbsp;class</tt></dl>
+
+</td></tr></table> 
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#ffc8d8">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#000000" face="helvetica, arial"><a name="Entry">class <strong>Entry</strong></a>(<a href="__builtin__.html#object">__builtin__.object</a>)</font></td></tr>
+    
+<tr bgcolor="#ffc8d8"><td rowspan=2><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td>
+<td colspan=2><tt>Type&nbsp;which&nbsp;represents&nbsp;an&nbsp;entry&nbsp;in&nbsp;an&nbsp;<a href="#ACL">ACL</a>.<br>
+&nbsp;<br>
+The&nbsp;type&nbsp;exists&nbsp;only&nbsp;if&nbsp;the&nbsp;OS&nbsp;has&nbsp;full&nbsp;support&nbsp;for&nbsp;POSIX.1e<br>
+Can&nbsp;be&nbsp;created&nbsp;either&nbsp;by:<br>
+&nbsp;&nbsp;e&nbsp;=&nbsp;posix1e.<a href="#Entry">Entry</a>(myACL)&nbsp;#&nbsp;this&nbsp;creates&nbsp;a&nbsp;new&nbsp;entry&nbsp;in&nbsp;the&nbsp;<a href="#ACL">ACL</a><br>
+or&nbsp;by:<br>
+&nbsp;&nbsp;for&nbsp;entry&nbsp;in&nbsp;myACL:<br>
+&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;print&nbsp;entry<br>
+&nbsp;<br>
+Note&nbsp;that&nbsp;the&nbsp;<a href="#Entry">Entry</a>&nbsp;keeps&nbsp;a&nbsp;reference&nbsp;to&nbsp;its&nbsp;<a href="#ACL">ACL</a>,&nbsp;so&nbsp;even&nbsp;if&nbsp;<br>
+you&nbsp;delete&nbsp;the&nbsp;<a href="#ACL">ACL</a>,&nbsp;it&nbsp;won't&nbsp;be&nbsp;cleaned&nbsp;up&nbsp;and&nbsp;will&nbsp;continue&nbsp;to&nbsp;<br>
+exist&nbsp;until&nbsp;its&nbsp;<a href="#Entry">Entry</a>(ies)&nbsp;will&nbsp;be&nbsp;deleted.<br>&nbsp;</tt></td></tr>
+<tr><td>&nbsp;&nbsp;</td>
+<td width="100%">Methods defined here:<br>
+<dl><dt><a name="Entry-__init__"><strong>__init__</strong></a>(...)</dt><dd><tt>x.<a href="#Entry-__init__">__init__</a>(...)&nbsp;initializes&nbsp;x;&nbsp;see&nbsp;x.__class__.__doc__&nbsp;for&nbsp;signature</tt></dd></dl>
+
+<dl><dt><a name="Entry-__str__"><strong>__str__</strong></a>(...)</dt><dd><tt>x.<a href="#Entry-__str__">__str__</a>()&nbsp;&lt;==&gt;&nbsp;str(x)</tt></dd></dl>
+
+<dl><dt><a name="Entry-copy"><strong>copy</strong></a>(...)</dt><dd><tt>Copy&nbsp;an&nbsp;<a href="#ACL">ACL</a>&nbsp;entry.<br>
+&nbsp;<br>
+This&nbsp;method&nbsp;sets&nbsp;all&nbsp;the&nbsp;parameters&nbsp;to&nbsp;those&nbsp;of&nbsp;another<br>
+entry,&nbsp;even&nbsp;one&nbsp;of&nbsp;another's&nbsp;<a href="#ACL">ACL</a><br>
+Parameters:<br>
+&nbsp;-&nbsp;src,&nbsp;instance&nbsp;of&nbsp;type&nbsp;<a href="#Entry">Entry</a></tt></dd></dl>
+
+<hr>
+Data and non-method functions defined here:<br>
+<dl><dt><strong>__doc__</strong> = 'Type which represents an entry in an ACL.<font color="#c040c0">\n\n</font>The t... to <font color="#c040c0">\n</font>exist until its Entry(ies) will be deleted.<font color="#c040c0">\n</font>'<dd><tt>str(<a href="__builtin__.html#object">object</a>)&nbsp;-&gt;&nbsp;string<br>
+&nbsp;<br>
+Return&nbsp;a&nbsp;nice&nbsp;string&nbsp;representation&nbsp;of&nbsp;the&nbsp;<a href="__builtin__.html#object">object</a>.<br>
+If&nbsp;the&nbsp;argument&nbsp;is&nbsp;a&nbsp;string,&nbsp;the&nbsp;return&nbsp;value&nbsp;is&nbsp;the&nbsp;same&nbsp;<a href="__builtin__.html#object">object</a>.</tt></dl>
+
+<dl><dt><strong>__new__</strong> = &lt;built-in method __new__ of type object&gt;<dd><tt>T.<a href="#Entry-__new__">__new__</a>(S,&nbsp;...)&nbsp;-&gt;&nbsp;a&nbsp;new&nbsp;<a href="__builtin__.html#object">object</a>&nbsp;with&nbsp;type&nbsp;S,&nbsp;a&nbsp;subtype&nbsp;of&nbsp;T</tt></dl>
+
+<dl><dt><strong>parent</strong> = &lt;attribute 'parent' of 'posix1e.Entry' objects&gt;<dd><tt>The&nbsp;parent&nbsp;<a href="#ACL">ACL</a>&nbsp;of&nbsp;this&nbsp;entry</tt></dl>
+
+<dl><dt><strong>permset</strong> = &lt;attribute 'permset' of 'posix1e.Entry' objects&gt;<dd><tt>The&nbsp;permission&nbsp;set&nbsp;of&nbsp;this&nbsp;<a href="#ACL">ACL</a>&nbsp;entry</tt></dl>
+
+<dl><dt><strong>qualifier</strong> = &lt;attribute 'qualifier' of 'posix1e.Entry' objects&gt;<dd><tt>The&nbsp;qualifier&nbsp;of&nbsp;the&nbsp;current&nbsp;entry<br>
+&nbsp;<br>
+If&nbsp;the&nbsp;tag&nbsp;type&nbsp;is&nbsp;ACL_USER,&nbsp;this&nbsp;should&nbsp;be&nbsp;a&nbsp;user&nbsp;id.<br>
+If&nbsp;the&nbsp;tag&nbsp;type&nbsp;if&nbsp;ACL_GROUP,&nbsp;this&nbsp;should&nbsp;be&nbsp;a&nbsp;group&nbsp;id.<br>
+Else,&nbsp;it&nbsp;doesn't&nbsp;matter.</tt></dl>
+
+<dl><dt><strong>tag_type</strong> = &lt;attribute 'tag_type' of 'posix1e.Entry' objects&gt;<dd><tt>The&nbsp;tag&nbsp;type&nbsp;of&nbsp;the&nbsp;current&nbsp;entry<br>
+&nbsp;<br>
+This&nbsp;is&nbsp;one&nbsp;of:<br>
+&nbsp;-&nbsp;ACL_UNDEFINED_TAG<br>
+&nbsp;-&nbsp;ACL_USER_OBJ<br>
+&nbsp;-&nbsp;ACL_USER<br>
+&nbsp;-&nbsp;ACL_GROUP_OBJ<br>
+&nbsp;-&nbsp;ACL_GROUP<br>
+&nbsp;-&nbsp;ACL_MASK<br>
+&nbsp;-&nbsp;ACL_OTHER</tt></dl>
+
+<hr>
+Methods inherited from <a href="__builtin__.html#object">__builtin__.object</a>:<br>
+<dl><dt><a name="Entry-__delattr__"><strong>__delattr__</strong></a>(...)</dt><dd><tt>x.<a href="#Entry-__delattr__">__delattr__</a>('name')&nbsp;&lt;==&gt;&nbsp;del&nbsp;x.name</tt></dd></dl>
+
+<dl><dt><a name="Entry-__getattribute__"><strong>__getattribute__</strong></a>(...)</dt><dd><tt>x.<a href="#Entry-__getattribute__">__getattribute__</a>('name')&nbsp;&lt;==&gt;&nbsp;x.name</tt></dd></dl>
+
+<dl><dt><a name="Entry-__hash__"><strong>__hash__</strong></a>(...)</dt><dd><tt>x.<a href="#Entry-__hash__">__hash__</a>()&nbsp;&lt;==&gt;&nbsp;hash(x)</tt></dd></dl>
+
+<dl><dt><a name="Entry-__reduce__"><strong>__reduce__</strong></a>(...)</dt><dd><tt>helper&nbsp;for&nbsp;pickle</tt></dd></dl>
+
+<dl><dt><a name="Entry-__repr__"><strong>__repr__</strong></a>(...)</dt><dd><tt>x.<a href="#Entry-__repr__">__repr__</a>()&nbsp;&lt;==&gt;&nbsp;repr(x)</tt></dd></dl>
+
+<dl><dt><a name="Entry-__setattr__"><strong>__setattr__</strong></a>(...)</dt><dd><tt>x.<a href="#Entry-__setattr__">__setattr__</a>('name',&nbsp;value)&nbsp;&lt;==&gt;&nbsp;x.name&nbsp;=&nbsp;value</tt></dd></dl>
+
+<hr>
+Data and non-method functions inherited from <a href="__builtin__.html#object">__builtin__.object</a>:<br>
+<dl><dt><strong>__class__</strong> = &lt;type 'type'&gt;<dd><tt>the&nbsp;<a href="__builtin__.html#object">object</a>'s&nbsp;class</tt></dl>
+
+</td></tr></table> 
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#ffc8d8">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#000000" face="helvetica, arial"><a name="Permset">class <strong>Permset</strong></a>(<a href="__builtin__.html#object">__builtin__.object</a>)</font></td></tr>
+    
+<tr bgcolor="#ffc8d8"><td rowspan=2><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td>
+<td colspan=2><tt>Type&nbsp;which&nbsp;represents&nbsp;the&nbsp;permission&nbsp;set&nbsp;in&nbsp;an&nbsp;<a href="#ACL">ACL</a>&nbsp;entry<br>
+&nbsp;<br>
+The&nbsp;type&nbsp;exists&nbsp;only&nbsp;if&nbsp;the&nbsp;OS&nbsp;has&nbsp;full&nbsp;support&nbsp;for&nbsp;POSIX.1e<br>
+Can&nbsp;be&nbsp;created&nbsp;either&nbsp;by:<br>
+&nbsp;&nbsp;perms&nbsp;=&nbsp;myEntry.permset<br>
+or&nbsp;by:<br>
+&nbsp;&nbsp;perms&nbsp;=&nbsp;posix1e.<a href="#Permset">Permset</a>(myEntry)<br>
+&nbsp;<br>
+Note&nbsp;that&nbsp;the&nbsp;<a href="#Permset">Permset</a>&nbsp;keeps&nbsp;a&nbsp;reference&nbsp;to&nbsp;its&nbsp;<a href="#Entry">Entry</a>,&nbsp;so&nbsp;even&nbsp;if&nbsp;<br>
+you&nbsp;delete&nbsp;the&nbsp;entry,&nbsp;it&nbsp;won't&nbsp;be&nbsp;cleaned&nbsp;up&nbsp;and&nbsp;will&nbsp;continue&nbsp;to&nbsp;<br>
+exist&nbsp;until&nbsp;its&nbsp;<a href="#Permset">Permset</a>&nbsp;will&nbsp;be&nbsp;deleted.<br>&nbsp;</tt></td></tr>
+<tr><td>&nbsp;&nbsp;</td>
+<td width="100%">Methods defined here:<br>
+<dl><dt><a name="Permset-__init__"><strong>__init__</strong></a>(...)</dt><dd><tt>x.<a href="#Permset-__init__">__init__</a>(...)&nbsp;initializes&nbsp;x;&nbsp;see&nbsp;x.__class__.__doc__&nbsp;for&nbsp;signature</tt></dd></dl>
+
+<dl><dt><a name="Permset-__str__"><strong>__str__</strong></a>(...)</dt><dd><tt>x.<a href="#Permset-__str__">__str__</a>()&nbsp;&lt;==&gt;&nbsp;str(x)</tt></dd></dl>
+
+<dl><dt><a name="Permset-add"><strong>add</strong></a>(...)</dt><dd><tt>Add&nbsp;a&nbsp;permission&nbsp;to&nbsp;the&nbsp;permission&nbsp;set.<br>
+&nbsp;<br>
+The&nbsp;<a href="#Permset-add">add</a>()&nbsp;function&nbsp;adds&nbsp;the&nbsp;permission&nbsp;contained&nbsp;in&nbsp;<br>
+the&nbsp;argument&nbsp;perm&nbsp;to&nbsp;the&nbsp;permission&nbsp;set.&nbsp;&nbsp;An&nbsp;attempt&nbsp;<br>
+to&nbsp;add&nbsp;a&nbsp;permission&nbsp;that&nbsp;is&nbsp;already&nbsp;contained&nbsp;in&nbsp;the&nbsp;<br>
+permission&nbsp;set&nbsp;is&nbsp;not&nbsp;considered&nbsp;an&nbsp;error.<br>
+Parameters:<br>
+&nbsp;&nbsp;-&nbsp;perm&nbsp;a&nbsp;permission&nbsp;(ACL_WRITE,&nbsp;ACL_READ,&nbsp;ACL_EXECUTE,&nbsp;...<br>
+Return&nbsp;value:<br>
+&nbsp;&nbsp;None<br>
+Can&nbsp;raise:&nbsp;IOError</tt></dd></dl>
+
+<dl><dt><a name="Permset-clear"><strong>clear</strong></a>(...)</dt><dd><tt>Clear&nbsp;all&nbsp;permissions&nbsp;from&nbsp;the&nbsp;permission&nbsp;set.</tt></dd></dl>
+
+<dl><dt><a name="Permset-delete"><strong>delete</strong></a>(...)</dt><dd><tt>Delete&nbsp;a&nbsp;permission&nbsp;from&nbsp;the&nbsp;permission&nbsp;set.<br>
+&nbsp;<br>
+The&nbsp;<a href="#Permset-delete">delete</a>()&nbsp;function&nbsp;deletes&nbsp;the&nbsp;permission&nbsp;contained&nbsp;in&nbsp;<br>
+the&nbsp;argument&nbsp;perm&nbsp;from&nbsp;the&nbsp;permission&nbsp;set.&nbsp;&nbsp;An&nbsp;attempt&nbsp;<br>
+to&nbsp;delete&nbsp;a&nbsp;permission&nbsp;that&nbsp;is&nbsp;not&nbsp;contained&nbsp;in&nbsp;the&nbsp;<br>
+permission&nbsp;set&nbsp;is&nbsp;not&nbsp;considered&nbsp;an&nbsp;error.<br>
+Parameters:<br>
+&nbsp;&nbsp;-&nbsp;perm&nbsp;a&nbsp;permission&nbsp;(ACL_WRITE,&nbsp;ACL_READ,&nbsp;ACL_EXECUTE,&nbsp;...<br>
+Return&nbsp;value:<br>
+&nbsp;&nbsp;None<br>
+Can&nbsp;raise:&nbsp;IOError</tt></dd></dl>
+
+<dl><dt><a name="Permset-test"><strong>test</strong></a>(...)</dt><dd><tt>Test&nbsp;if&nbsp;a&nbsp;permission&nbsp;exists&nbsp;in&nbsp;the&nbsp;permission&nbsp;set.<br>
+&nbsp;<br>
+The&nbsp;<a href="#Permset-test">test</a>()&nbsp;function&nbsp;tests&nbsp;if&nbsp;the&nbsp;permission&nbsp;contained&nbsp;in&nbsp;<br>
+the&nbsp;argument&nbsp;perm&nbsp;exits&nbsp;the&nbsp;permission&nbsp;set.<br>
+Parameters:<br>
+&nbsp;&nbsp;-&nbsp;perm&nbsp;a&nbsp;permission&nbsp;(ACL_WRITE,&nbsp;ACL_READ,&nbsp;ACL_EXECUTE,&nbsp;...<br>
+Return&nbsp;value:<br>
+&nbsp;&nbsp;Bool<br>
+Can&nbsp;raise:&nbsp;IOError</tt></dd></dl>
+
+<hr>
+Data and non-method functions defined here:<br>
+<dl><dt><strong>__doc__</strong> = 'Type which represents the permission set in an A...nue to <font color="#c040c0">\n</font>exist until its Permset will be deleted.<font color="#c040c0">\n</font>'<dd><tt>str(<a href="__builtin__.html#object">object</a>)&nbsp;-&gt;&nbsp;string<br>
+&nbsp;<br>
+Return&nbsp;a&nbsp;nice&nbsp;string&nbsp;representation&nbsp;of&nbsp;the&nbsp;<a href="__builtin__.html#object">object</a>.<br>
+If&nbsp;the&nbsp;argument&nbsp;is&nbsp;a&nbsp;string,&nbsp;the&nbsp;return&nbsp;value&nbsp;is&nbsp;the&nbsp;same&nbsp;<a href="__builtin__.html#object">object</a>.</tt></dl>
+
+<dl><dt><strong>__new__</strong> = &lt;built-in method __new__ of type object&gt;<dd><tt>T.<a href="#Permset-__new__">__new__</a>(S,&nbsp;...)&nbsp;-&gt;&nbsp;a&nbsp;new&nbsp;<a href="__builtin__.html#object">object</a>&nbsp;with&nbsp;type&nbsp;S,&nbsp;a&nbsp;subtype&nbsp;of&nbsp;T</tt></dl>
+
+<dl><dt><strong>execute</strong> = &lt;attribute 'execute' of 'posix1e.Permset' objects&gt;<dd><tt>Execute&nbsp;permsission<br>
+&nbsp;<br>
+This&nbsp;is&nbsp;a&nbsp;convenience&nbsp;method&nbsp;of&nbsp;access;&nbsp;the&nbsp;<br>
+same&nbsp;effect&nbsp;can&nbsp;be&nbsp;achieved&nbsp;using&nbsp;the&nbsp;functions<br>
+<a href="#Permset-add">add</a>(),&nbsp;<a href="#Permset-test">test</a>(),&nbsp;<a href="#Permset-delete">delete</a>(),&nbsp;and&nbsp;those&nbsp;can&nbsp;take&nbsp;any&nbsp;<br>
+permission&nbsp;defined&nbsp;by&nbsp;your&nbsp;platform.</tt></dl>
+
+<dl><dt><strong>read</strong> = &lt;attribute 'read' of 'posix1e.Permset' objects&gt;<dd><tt>Read&nbsp;permsission<br>
+&nbsp;<br>
+This&nbsp;is&nbsp;a&nbsp;convenience&nbsp;method&nbsp;of&nbsp;access;&nbsp;the&nbsp;<br>
+same&nbsp;effect&nbsp;can&nbsp;be&nbsp;achieved&nbsp;using&nbsp;the&nbsp;functions<br>
+<a href="#Permset-add">add</a>(),&nbsp;<a href="#Permset-test">test</a>(),&nbsp;<a href="#Permset-delete">delete</a>(),&nbsp;and&nbsp;those&nbsp;can&nbsp;take&nbsp;any&nbsp;<br>
+permission&nbsp;defined&nbsp;by&nbsp;your&nbsp;platform.</tt></dl>
+
+<dl><dt><strong>write</strong> = &lt;attribute 'write' of 'posix1e.Permset' objects&gt;<dd><tt>Write&nbsp;permsission<br>
+&nbsp;<br>
+This&nbsp;is&nbsp;a&nbsp;convenience&nbsp;method&nbsp;of&nbsp;access;&nbsp;the&nbsp;<br>
+same&nbsp;effect&nbsp;can&nbsp;be&nbsp;achieved&nbsp;using&nbsp;the&nbsp;functions<br>
+<a href="#Permset-add">add</a>(),&nbsp;<a href="#Permset-test">test</a>(),&nbsp;<a href="#Permset-delete">delete</a>(),&nbsp;and&nbsp;those&nbsp;can&nbsp;take&nbsp;any&nbsp;<br>
+permission&nbsp;defined&nbsp;by&nbsp;your&nbsp;platform.</tt></dl>
+
+<hr>
+Methods inherited from <a href="__builtin__.html#object">__builtin__.object</a>:<br>
+<dl><dt><a name="Permset-__delattr__"><strong>__delattr__</strong></a>(...)</dt><dd><tt>x.<a href="#Permset-__delattr__">__delattr__</a>('name')&nbsp;&lt;==&gt;&nbsp;del&nbsp;x.name</tt></dd></dl>
+
+<dl><dt><a name="Permset-__getattribute__"><strong>__getattribute__</strong></a>(...)</dt><dd><tt>x.<a href="#Permset-__getattribute__">__getattribute__</a>('name')&nbsp;&lt;==&gt;&nbsp;x.name</tt></dd></dl>
+
+<dl><dt><a name="Permset-__hash__"><strong>__hash__</strong></a>(...)</dt><dd><tt>x.<a href="#Permset-__hash__">__hash__</a>()&nbsp;&lt;==&gt;&nbsp;hash(x)</tt></dd></dl>
+
+<dl><dt><a name="Permset-__reduce__"><strong>__reduce__</strong></a>(...)</dt><dd><tt>helper&nbsp;for&nbsp;pickle</tt></dd></dl>
+
+<dl><dt><a name="Permset-__repr__"><strong>__repr__</strong></a>(...)</dt><dd><tt>x.<a href="#Permset-__repr__">__repr__</a>()&nbsp;&lt;==&gt;&nbsp;repr(x)</tt></dd></dl>
+
+<dl><dt><a name="Permset-__setattr__"><strong>__setattr__</strong></a>(...)</dt><dd><tt>x.<a href="#Permset-__setattr__">__setattr__</a>('name',&nbsp;value)&nbsp;&lt;==&gt;&nbsp;x.name&nbsp;=&nbsp;value</tt></dd></dl>
+
+<hr>
+Data and non-method functions inherited from <a href="__builtin__.html#object">__builtin__.object</a>:<br>
+<dl><dt><strong>__class__</strong> = &lt;type 'type'&gt;<dd><tt>the&nbsp;<a href="__builtin__.html#object">object</a>'s&nbsp;class</tt></dl>
+
+</td></tr></table></td></tr></table>
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#eeaa77">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial"><big><strong>Functions</strong></big></font></td></tr>
+    
+<tr><td bgcolor="#eeaa77"><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td><td>&nbsp;&nbsp;</td>
+<td width="100%"><dl><dt><a name="-delete_default"><strong>delete_default</strong></a>(...)</dt><dd><tt>Delete&nbsp;the&nbsp;default&nbsp;<a href="#ACL">ACL</a>&nbsp;from&nbsp;a&nbsp;directory.<br>
+&nbsp;<br>
+This&nbsp;function&nbsp;deletes&nbsp;the&nbsp;default&nbsp;<a href="#ACL">ACL</a>&nbsp;associated&nbsp;with&nbsp;<br>
+a&nbsp;directory&nbsp;(the&nbsp;<a href="#ACL">ACL</a>&nbsp;which&nbsp;will&nbsp;be&nbsp;ANDed&nbsp;with&nbsp;the&nbsp;mode<br>
+parameter&nbsp;to&nbsp;the&nbsp;open,&nbsp;creat&nbsp;functions).<br>
+Parameters:<br>
+&nbsp;&nbsp;-&nbsp;a&nbsp;string&nbsp;representing&nbsp;the&nbsp;directory&nbsp;whose&nbsp;default&nbsp;<a href="#ACL">ACL</a><br>
+&nbsp;&nbsp;&nbsp;&nbsp;should&nbsp;be&nbsp;deleted</tt></dd></dl>
+</td></tr></table>
+<table width="100%" cellspacing=0 cellpadding=2 border=0 summary="section">
+<tr bgcolor="#55aa55">
+<td colspan=3 valign=bottom>&nbsp;<br>
+<font color="#ffffff" face="helvetica, arial"><big><strong>Data</strong></big></font></td></tr>
+    
+<tr><td bgcolor="#55aa55"><tt>&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;</tt></td><td>&nbsp;&nbsp;</td>
+<td width="100%"><strong>ACL_EXECUTE</strong> = 1<br>
+<strong>ACL_GROUP</strong> = 8<br>
+<strong>ACL_GROUP_OBJ</strong> = 4<br>
+<strong>ACL_MASK</strong> = 16<br>
+<strong>ACL_OTHER</strong> = 32<br>
+<strong>ACL_READ</strong> = 4<br>
+<strong>ACL_TYPE_ACCESS</strong> = 32768<br>
+<strong>ACL_TYPE_DEFAULT</strong> = 16384<br>
+<strong>ACL_UNDEFINED_TAG</strong> = 0<br>
+<strong>ACL_USER</strong> = 2<br>
+<strong>ACL_USER_OBJ</strong> = 1<br>
+<strong>ACL_WRITE</strong> = 2<br>
+<strong>__file__</strong> = '/home/iusty/work/pylibacl/build/lib.linux-i686-2.2/posix1e.so'<br>
+<strong>__name__</strong> = 'posix1e'</td></tr></table>
+</body></html>

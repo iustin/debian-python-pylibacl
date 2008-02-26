@@ -1,0 +1,6 @@
+This is an extension for Python which implements POSIX ACLs (POSIX.1e).
+
+To see the supported platforms, look at PLATFORMS.
+To see internal details, look at IMPLEMENTATION.
+
+Iustin Pop, <iusty@k1024.org>
