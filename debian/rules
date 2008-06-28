@@ -11,45 +11,30 @@
 # This has to be exported to make some magic below work.
 export DH_OPTIONS
 
-PYVERS := $(shell pyversions -r)
+PYVERS := $(shell pyversions -vr)
 
-configure: configure-stamp
-configure-stamp:
-	dh_testdir
-	touch configure-stamp
+build: $(PYVERS:%=build-python%) build-indep
+	touch $@
 
+build-python%:
+	python$* setup.py build
+	touch $@
 
-#Architecture 
-build: build-arch build-indep
-
-build-arch: build-arch-stamp
-build-arch-stamp: configure-stamp 
-	set -e; for py in $(PYVERS); do \
-	    $$py setup.py build; done
-
-	touch build-arch-stamp
-
-build-indep: build-indep-stamp
-build-indep-stamp: configure-stamp 
-	touch build-indep-stamp
+build-indep:
+	make doc
+	touch $@
 
 clean:
 	dh_testdir
 	dh_testroot
-	rm -f build-arch-stamp build-indep-stamp #CONFIGURE-STAMP#
+	rm -f build-arch-stamp build-indep #CONFIGURE-STAMP#
 	rm -rf build
 	dh_clean 
 
-install: build
-	dh_testdir
-	dh_testroot
-	dh_clean -k -s 
-	dh_installdirs -s
+install: build $(PYVERS:%=install-python%)
 
-	set -e; for py in $(PYVERS); do \
-	    $$py setup.py install --root=$(CURDIR)/debian/python-pylibacl; \
-	done
-	rm -rf $(CURDIR)/debian/python-pylibacl/usr/share/doc/pylibacl-0.2.2
+install-python%:
+	python$* setup.py install --root $(CURDIR)/debian/python-pylibacl
 
 # Build architecture-dependent files here.
 binary-arch: build install
@@ -58,7 +43,7 @@ binary-arch: build install
 	dh_installchangelogs
 	dh_installdocs
 	dh_strip
-	dh_compress
+	dh_compress -X.js
 	dh_fixperms
 	dh_pysupport
 	dh_installdeb

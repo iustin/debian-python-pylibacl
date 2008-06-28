@@ -1,3 +1,12 @@
+python-pylibacl (0.4.0-1) unstable; urgency=low
+
+  * New Upstream Version
+  * Update to Policy 3.8.0
+  * Update the rules file for newer pysupport version
+  * Update debhelper compat level to 7
+
+ -- Iustin Pop <iusty@k1024.org>  Sun, 29 Jun 2008 00:18:26 +0200
+
 python-pylibacl (0.3.0-1) unstable; urgency=low
 
   * New Upstream Version (more functionality implemented from libacl)
