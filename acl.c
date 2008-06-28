@@ -1,20 +1,47 @@
+/*
+    posix1e - a python module exposing the posix acl functions
+
+    Copyright (C) 2002-2008 Iustin Pop <iusty@k1024.org>
+
+    This library is free software; you can redistribute it and/or
+    modify it under the terms of the GNU Lesser General Public
+    License as published by the Free Software Foundation; either
+    version 2.1 of the License, or (at your option) any later version.
+
+    This library is distributed in the hope that it will be useful,
+    but WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the GNU
+    Lesser General Public License for more details.
+
+    You should have received a copy of the GNU Lesser General Public
+    License along with this library; if not, write to the Free Software
+    Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA
+    02110-1301  USA
+
+*/
+
 #include <Python.h>
 
 #include <sys/types.h>
 #include <sys/acl.h>
 
 #ifdef HAVE_LINUX
-#include "os_linux.c"
+#include <acl/libacl.h>
+#define get_perm acl_get_perm
+#elif HAVE_FREEBSD
+#define get_perm acl_get_perm_np
 #endif
 
 staticforward PyTypeObject ACL_Type;
 static PyObject* ACL_applyto(PyObject* obj, PyObject* args);
 static PyObject* ACL_valid(PyObject* obj, PyObject* args);
 
-#ifdef HAVE_LEVEL2
+#ifdef HAVE_ACL_COPY_EXT
 static PyObject* ACL_get_state(PyObject *obj, PyObject* args);
 static PyObject* ACL_set_state(PyObject *obj, PyObject* args);
+#endif
 
+#ifdef HAVE_LEVEL2
 staticforward PyTypeObject Entry_Type;
 staticforward PyTypeObject Permset_Type;
 static PyObject* Permset_new(PyTypeObject* type, PyObject* args,
@@ -175,18 +202,18 @@ static char __to_any_text_doc__[] =
   "  - separator: a single character (defaults to '\\n'); this will be\n"
   "               user to separate the entries in the ACL\n"
   "  - options: a bitwise combination of:\n"
-  "      TEXT_ABBREVIATE: use 'u' instead of 'user', 'g' instead of \n"
+  "    -  TEXT_ABBREVIATE: use 'u' instead of 'user', 'g' instead of \n"
   "                       'group', etc.\n"
-  "      TEXT_NUMERIC_IDS: User and group IDs are included as decimal\n"
-  "                        numbers instead of names\n"
-  "      TEXT_SOME_EFFECTIVE: Include comments denoting the effective\n"
-  "                           permissions when some are masked\n"
-  "      TEXT_ALL_EFFECTIVE: Include comments after all ACL entries\n"
-  "                          affected by an ACL_MASK entry\n"
-  "      TEXT_SMART_INDENT: Used in combination with the _EFFECTIVE\n"
-  "                         options, this will ensure that comments \n"
-  "                         are alligned to the fourth tab position\n"
-  "                         (assuming one tab equal eight spaces\n"
+  "    -  TEXT_NUMERIC_IDS: User and group IDs are included as decimal\n"
+  "                         numbers instead of names\n"
+  "    -  TEXT_SOME_EFFECTIVE: Include comments denoting the effective\n"
+  "                            permissions when some are masked\n"
+  "    -  TEXT_ALL_EFFECTIVE: Include comments after all ACL entries\n"
+  "                           affected by an ACL_MASK entry\n"
+  "    -  TEXT_SMART_INDENT: Used in combination with the _EFFECTIVE\n"
+  "                          options, this will ensure that comments \n"
+  "                          are alligned to the fourth tab position\n"
+  "                          (assuming one tab equals eight spaces)\n"
   ;
 
 /* Converts the acl to a custom text format */
@@ -284,6 +311,25 @@ static PyObject* ACL_richcompare(PyObject* o1, PyObject* o2, int op) {
     Py_INCREF(ret);
     return ret;
 }
+
+static char __equiv_mode_doc__[] =
+    "Return the octal mode the ACL is equivalent to.\n"
+    "\n"
+    "This is a non-portable, Linux specific extension that checks\n"
+    "if the ACL is a basic ACL and returns the corresponding mode.\n"
+    "\n"
+    "An IOerror exception will be raised if the ACL is an extended ACL\n"
+    ;
+
+/* The acl_equiv_mode method */
+static PyObject* ACL_equiv_mode(PyObject* obj, PyObject* args) {
+    ACL_Object *self = (ACL_Object*) obj;
+    mode_t mode;
+
+    if(acl_equiv_mode(self->acl, &mode) == -1)
+        return PyErr_SetFromErrno(PyExc_IOError);
+    return PyInt_FromLong(mode);
+}
 #endif
 
 /* Implementation of the compare for ACLs */
@@ -372,8 +418,7 @@ static PyObject* ACL_valid(PyObject* obj, PyObject* args) {
     }
 }
 
-#ifdef HAVE_LEVEL2
-
+#ifdef HAVE_ACL_COPY_EXT
 static PyObject* ACL_get_state(PyObject *obj, PyObject* args) {
     ACL_Object *self = (ACL_Object*) obj;
     PyObject *ret;
@@ -422,6 +467,9 @@ static PyObject* ACL_set_state(PyObject *obj, PyObject* args) {
     Py_INCREF(Py_None);
     return Py_None;
 }
+#endif
+
+#ifdef HAVE_LEVEL2
 
 /* tp_iter for the ACL type; since it can be iterated only
  * destructively, the type is its iterator
@@ -467,9 +515,9 @@ static char __ACL_delete_entry_doc__[] =
     "\n"
     "Note: Only with level 2\n"
     "Parameters:\n"
-    " - the Entry object which should be deleted; note that after\n"
-    "   this function is called, that object is unusable any longer\n"
-    "   and should be deleted\n"
+    "  - the Entry object which should be deleted; note that after\n"
+    "    this function is called, that object is unusable any longer\n"
+    "    and should be deleted\n"
     ;
 
 /* Deletes an entry from the ACL */
@@ -946,10 +994,12 @@ static char __Permset_add_doc__[] =
     "the argument perm to the permission set.  An attempt \n"
     "to add a permission that is already contained in the \n"
     "permission set is not considered an error.\n"
-    "Parameters:\n"
-    "  - perm a permission (ACL_WRITE, ACL_READ, ACL_EXECUTE, ...\n"
-    "Return value:\n"
-    "  None\n"
+    "\n"
+    "Parameters:\n\n"
+    "  - perm: a permission (ACL_WRITE, ACL_READ, ACL_EXECUTE, ...)\n"
+    "\n"
+    "Return value: None\n"
+    "\n"
     "Can raise: IOError\n"
     ;
 
@@ -975,10 +1025,10 @@ static char __Permset_delete_doc__[] =
     "the argument perm from the permission set.  An attempt \n"
     "to delete a permission that is not contained in the \n"
     "permission set is not considered an error.\n"
-    "Parameters:\n"
-    "  - perm a permission (ACL_WRITE, ACL_READ, ACL_EXECUTE, ...\n"
-    "Return value:\n"
-    "  None\n"
+    "Parameters:\n\n"
+    "  - perm a permission (ACL_WRITE, ACL_READ, ACL_EXECUTE, ...)\n"
+    "Return value: None\n"
+    "\n"
     "Can raise: IOError\n"
     ;
 
@@ -1002,10 +1052,10 @@ static char __Permset_test_doc__[] =
     "\n"
     "The test() function tests if the permission contained in \n"
     "the argument perm exits the permission set.\n"
-    "Parameters:\n"
-    "  - perm a permission (ACL_WRITE, ACL_READ, ACL_EXECUTE, ...\n"
-    "Return value:\n"
-    "  Bool\n"
+    "Parameters:\n\n"
+    "  - perm a permission (ACL_WRITE, ACL_READ, ACL_EXECUTE, ...)\n"
+    "Return value: Boolean\n"
+    "\n"
     "Can raise: IOError\n"
     ;
 
@@ -1035,8 +1085,7 @@ static PyObject* Permset_test(PyObject* obj, PyObject* args) {
 static char __ACL_Type_doc__[] =
     "Type which represents a POSIX ACL\n"
     "\n"
-    "Parameters:\n"
-    "  Only one keword parameter should be provided:\n"
+    "Parameters (only one keword parameter should be provided):\n"
     "  - file=\"...\", meaning create ACL representing\n"
     "    the access ACL of that file\n"
     "  - filedef=\"...\", meaning create ACL representing\n"
@@ -1050,9 +1099,10 @@ static char __ACL_Type_doc__[] =
     "  - mode=<int>, meaning create an ACL from a numeric mode\n"
     "    (e.g. mode=0644) (this is valid only when the C library\n"
     "    provides the acl_from_mode call)\n"
+    "\n"
     "If no parameters are passed, create an empty ACL; this\n"
     "makes sense only when your OS supports ACL modification\n"
-    " (i.e. it implements full POSIX.1e support)\n"
+    "(i.e. it implements full POSIX.1e support)\n"
     ;
 
 /* ACL type methods */
@@ -1063,12 +1113,15 @@ static PyMethodDef ACL_methods[] = {
     {"to_any_text", (PyCFunction)ACL_to_any_text, METH_VARARGS | METH_KEYWORDS,
      __to_any_text_doc__},
     {"check", ACL_check, METH_NOARGS, __check_doc__},
+    {"equiv_mode", ACL_equiv_mode, METH_NOARGS, __equiv_mode_doc__},
 #endif
-#ifdef HAVE_LEVEL2
+#ifdef HAVE_ACL_COPYEXT
     {"__getstate__", ACL_get_state, METH_NOARGS,
      "Dumps the ACL to an external format."},
     {"__setstate__", ACL_set_state, METH_VARARGS,
      "Loads the ACL from an external format."},
+#endif
+#ifdef HAVE_LEVEL2
     {"delete_entry", ACL_delete_entry, METH_VARARGS, __ACL_delete_entry_doc__},
     {"calc_mask", ACL_calc_mask, METH_NOARGS, __ACL_calc_mask_doc__},
     {"append", ACL_append, METH_VARARGS, __ACL_append_doc__},
@@ -1182,10 +1235,13 @@ static char __Entry_Type_doc__[] =
     "\n"
     "The type exists only if the OS has full support for POSIX.1e\n"
     "Can be created either by:\n"
-    "  e = posix1e.Entry(myACL) # this creates a new entry in the ACL\n"
+    "\n"
+    "  >>> e = posix1e.Entry(myACL) # this creates a new entry in the ACL\n"
+    "  >>> e = myACL.append() # another way for doing the same thing\n"
+    "\n"
     "or by:\n"
-    "  for entry in myACL:\n"
-    "      print entry\n"
+    "  >>> for entry in myACL:\n"
+    "  ...     print entry\n"
     "\n"
     "Note that the Entry keeps a reference to its ACL, so even if \n"
     "you delete the ACL, it won't be cleaned up and will continue to \n"
@@ -1285,10 +1341,11 @@ static char __Permset_Type_doc__[] =
     "Type which represents the permission set in an ACL entry\n"
     "\n"
     "The type exists only if the OS has full support for POSIX.1e\n"
-    "Can be created either by:\n"
-    "  perms = myEntry.permset\n"
-    "or by:\n"
-    "  perms = posix1e.Permset(myEntry)\n"
+    "Can be retrieved either by:\n\n"
+    ">>> perms = myEntry.permset\n"
+    "\n"
+    "or by:\n\n"
+    ">>> perms = posix1e.Permset(myEntry)\n"
     "\n"
     "Note that the Permset keeps a reference to its Entry, so even if \n"
     "you delete the entry, it won't be cleaned up and will continue to \n"
@@ -1370,10 +1427,51 @@ static PyObject* aclmodule_delete_default(PyObject* obj, PyObject* args) {
     return Py_None;
 }
 
+#ifdef HAVE_LINUX
+static char __has_extended_doc__[] =
+    "Check if a file or filehandle has an extended ACL.\n"
+    "\n"
+    "Parameter:\n"
+    "  - either a filename or a file-like object or an integer; this\n"
+    "    represents the filesystem object on which to act\n"
+    ;
+
+/* Check for extended ACL a file or fd */
+static PyObject* aclmodule_has_extended(PyObject* obj, PyObject* args) {
+    PyObject *myarg;
+    int nret;
+    int fd;
+
+    if (!PyArg_ParseTuple(args, "O", &myarg))
+        return NULL;
+
+    if(PyString_Check(myarg)) {
+        const char *filename = PyString_AS_STRING(myarg);
+        nret = acl_extended_file(filename);
+    } else if((fd = PyObject_AsFileDescriptor(myarg)) != -1) {
+        nret = acl_extended_fd(fd);
+    } else {
+        PyErr_SetString(PyExc_TypeError, "argument 1 must be string, int,"
+                        " or file-like object");
+        return 0;
+    }
+    if(nret == -1) {
+        return PyErr_SetFromErrno(PyExc_IOError);
+    }
+
+    /* Return the result */
+    return PyBool_FromLong(nret);
+}
+#endif
+
 /* The module methods */
 static PyMethodDef aclmodule_methods[] = {
     {"delete_default", aclmodule_delete_default, METH_VARARGS,
      __deletedef_doc__},
+#ifdef HAVE_LINUX
+    {"has_extended", aclmodule_has_extended, METH_VARARGS,
+     __has_extended_doc__},
+#endif
     {NULL, NULL, 0, NULL}
 };
 
@@ -1391,29 +1489,38 @@ static char __posix1e_doc__[] =
     "    the ACL once it is created\n"
     "\n"
     "Also, in level 2, more types are available, corresponding\n"
-    "to acl_entry_t (Entry type), acl_permset_t (Permset type).\n"
+    "to acl_entry_t (the Entry type), acl_permset_t (the Permset type).\n"
+    "\n"
+    "The existence of level 2 support and other extensions can be\n"
+    "checked by the constants:\n"
+    "  - HAS_ACL_ENTRY for level 2 and the Entry/Permset classes\n"
+    "  - HAS_ACL_FROM_MODE for ACL(mode=...) usage\n"
+    "  - HAS_ACL_CHECK for the ACL().check function\n"
+    "  - HAS_EXTENDED_CHECK for the module-level has_extended function\n"
+    "  - HAS_EQUIV_MODE for the ACL().equiv_mode method\n"
     "\n"
     "Example:\n"
+    "\n"
     ">>> import posix1e\n"
     ">>> acl1 = posix1e.ACL(file=\"file.txt\") \n"
     ">>> print acl1\n"
     "user::rw-\n"
     "group::rw-\n"
     "other::r--\n"
-    "\n"
+    ">>>\n"
     ">>> b = posix1e.ACL(text=\"u::rx,g::-,o::-\")\n"
     ">>> print b\n"
     "user::r-x\n"
     "group::---\n"
     "other::---\n"
-    "\n"
+    ">>>\n"
     ">>> b.applyto(\"file.txt\")\n"
     ">>> print posix1e.ACL(file=\"file.txt\")\n"
     "user::r-x\n"
     "group::---\n"
     "other::---\n"
-    "\n"
     ">>>\n"
+    "\n"
     ;
 
 void initposix1e(void) {
@@ -1474,6 +1581,10 @@ void initposix1e(void) {
     PyModule_AddIntConstant(m, "ACL_MASK", ACL_MASK);
     PyModule_AddIntConstant(m, "ACL_OTHER", ACL_OTHER);
 
+    /* Document extended functionality via easy-to-use constants */
+    PyModule_AddIntConstant(m, "HAS_ACL_ENTRY", 1);
+#else
+    PyModule_AddIntConstant(m, "HAS_ACL_ENTRY", 0);
 #endif
 
 #ifdef HAVE_LINUX
@@ -1489,6 +1600,16 @@ void initposix1e(void) {
     PyModule_AddIntConstant(m, "ACL_DUPLICATE_ERROR", ACL_DUPLICATE_ERROR);
     PyModule_AddIntConstant(m, "ACL_MISS_ERROR", ACL_MISS_ERROR);
     PyModule_AddIntConstant(m, "ACL_ENTRY_ERROR", ACL_ENTRY_ERROR);
-#endif
 
+    /* declare the Linux extensions */
+    PyModule_AddIntConstant(m, "HAS_ACL_FROM_MODE", 1);
+    PyModule_AddIntConstant(m, "HAS_ACL_CHECK", 1);
+    PyModule_AddIntConstant(m, "HAS_EXTENDED_CHECK", 1);
+    PyModule_AddIntConstant(m, "HAS_EQUIV_MODE", 1);
+#else
+    PyModule_AddIntConstant(m, "HAS_ACL_FROM_MODE", 0);
+    PyModule_AddIntConstant(m, "HAS_ACL_CHECK", 0);
+    PyModule_AddIntConstant(m, "HAS_EXTENDED_CHECK", 0);
+    PyModule_AddIntConstant(m, "HAS_EQUIV_MODE", 0);
+#endif
 }
