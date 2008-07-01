@@ -1,3 +1,10 @@
+python-pylibacl (0.4.0-2) unstable; urgency=low
+
+  * Removed debian/pycompat (not needed with recent pysupport)
+  * Fixed clean rule (Closes: #488763)
+
+ -- Iustin Pop <iusty@k1024.org>  Tue, 01 Jul 2008 11:24:38 +0200
+
 python-pylibacl (0.4.0-1) unstable; urgency=low
 
   * New Upstream Version, with license changed from GPL to LGPL
