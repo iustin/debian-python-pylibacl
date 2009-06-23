@@ -1,3 +1,13 @@
+python-pylibacl (0.4.0-3) unstable; urgency=low
+
+  * Fixes "FTBFS on Debian GNU/Hurd [Patch]" (added patch by
+    bdefreese@debian.org) (Closes: #534123)
+  * Fixed lintian copyright format warning
+  * Added Vcs-* and DM-* fields to debian/control
+  * Update standard version to 3.8.2 (no changes required)
+
+ -- Iustin Pop <iusty@k1024.org>  Tue, 23 Jun 2009 23:01:01 +0200
+
 python-pylibacl (0.4.0-2) unstable; urgency=low
 
   * Removed debian/pycompat (not needed with recent pysupport)

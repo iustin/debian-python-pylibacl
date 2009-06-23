@@ -4,7 +4,7 @@ Priority: optional
 Maintainer: Iustin Pop <iusty@k1024.org>
 Build-Depends: debhelper (>= 7), python (>= 2.3.5-11), python-all-dev (>= 2.3.5-11),
  python-support (>= 0.6), libacl1-dev, python-setuptools, python-epydoc, quilt (>= 0.40)
-Standards-Version: 3.8.0
+Standards-Version: 3.8.2
 Homepage: http://pylibacl.sourceforge.net/
 Vcs-Browser: http://git.k1024.org/debian-pylibacl.git
 Vcs-Git: git://git.k1024.org/debian-pylibacl.git
