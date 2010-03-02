@@ -11,11 +11,9 @@
 # This has to be exported to make some magic below work.
 export DH_OPTIONS
 
-include /usr/share/quilt/quilt.make
-
 PYVERS := $(shell pyversions -vr)
 
-build: $(PYVERS:%=build-python%) build-indep $(QUILT_STAMPFN)
+build: $(PYVERS:%=build-python%) build-indep
 	touch $@
 
 build-python%:
@@ -26,7 +24,7 @@ build-indep:
 	make doc
 	touch $@
 
-clean: unpatch
+clean:
 	dh_testdir
 	dh_testroot
 	rm -f build-arch-stamp build-indep #CONFIGURE-STAMP#
