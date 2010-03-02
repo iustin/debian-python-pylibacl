@@ -30,7 +30,7 @@ long_desc = """This is a C extension module for Python which
 implements POSIX ACLs manipulation. It is a wrapper on top
 of the systems's acl C library - see acl(5)."""
 
-version = "0.4.0"
+version = "0.5.0"
 
 setup(name="pylibacl",
       version=version,
@@ -38,11 +38,11 @@ setup(name="pylibacl",
       long_description=long_desc,
       author="Iustin Pop",
       author_email="iusty@k1024.org",
-      url="http://pylibacl.sourceforge.net",
+      url="http://pylibacl.sourceforge.net/",
       license="LGPL",
       ext_modules=[Extension("posix1e", ["acl.c"],
                              libraries=libs,
                              define_macros=macros,
                              )],
-      test_suite="test/test_acls",
+      test_suite="tests",
       )

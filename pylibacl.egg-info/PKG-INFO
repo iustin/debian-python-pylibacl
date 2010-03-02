@@ -1,8 +1,8 @@
 Metadata-Version: 1.0
 Name: pylibacl
-Version: 0.4.0
+Version: 0.5.0
 Summary: POSIX.1e ACLs for python
-Home-page: http://pylibacl.sourceforge.net
+Home-page: http://pylibacl.sourceforge.net/
 Author: Iustin Pop
 Author-email: iusty@k1024.org
 License: LGPL
