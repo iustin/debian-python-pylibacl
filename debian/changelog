@@ -1,3 +1,9 @@
+python-pylibacl (0.5.0-1) unstable; urgency=low
+
+  * New upstream release 
+
+ -- Iustin Pop <iustin@debian.org>  Wed, 03 Mar 2010 00:34:45 +0100
+
 python-pylibacl (0.4.0-3) unstable; urgency=low
 
   * Fixes "FTBFS on Debian GNU/Hurd [Patch]" (added patch by
