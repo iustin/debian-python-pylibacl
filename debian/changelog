@@ -1,3 +1,11 @@
+python-pylibacl (0.5.0-2) unstable; urgency=low
+
+  * Apply a modified version of the Ubuntu patch for enabling debug
+    packages, thanks Bhavani Shankar R (Closes: #591367).
+  * Standards Version 3.9.1 (Use Breaks instead of Conflicts).
+
+ -- Iustin Pop <iustin@debian.org>  Thu, 05 Aug 2010 15:50:28 -0400
+
 python-pylibacl (0.5.0-1) unstable; urgency=low
 
   * New upstream release
