@@ -1,6 +1,6 @@
 python-pylibacl (0.5.0-1) unstable; urgency=low
 
-  * New upstream release 
+  * New upstream release
   * Switch to my Debian address and remove DM-Upload-Allowed
   * Standards version 3.8.4 (no changes needed)
   * Switch to dpkg-source 3.0 (quilt) format
