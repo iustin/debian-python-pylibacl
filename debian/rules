@@ -13,11 +13,15 @@ export DH_OPTIONS
 
 PYVERS := $(shell pyversions -vr)
 
+PKGROOT=debian/python-pylibacl
+DBGROOT=debian/python-pylibacl-dbg
+
 build: $(PYVERS:%=build-python%) build-indep
 	touch $@
 
 build-python%:
 	python$* setup.py build
+	python$*-dbg setup.py build
 	touch $@
 
 build-indep:
@@ -34,9 +38,12 @@ clean:
 	dh_clean 
 
 install: build $(PYVERS:%=install-python%)
+	find $(DBGROOT) ! -type d ! -name '*_d.so' | xargs rm -f
+	find $(DBGROOT) -depth -empty -print0|xargs -r0 rmdir
 
 install-python%:
-	python$* setup.py install --root $(CURDIR)/debian/python-pylibacl
+	python$* setup.py install --root $(CURDIR)/$(PKGROOT) --install-layout=deb
+	python$*-dbg setup.py install --root $(CURDIR)/$(DBGROOT) --install-layout=deb
 
 # Build architecture-dependent files here.
 binary-arch: build install
@@ -44,7 +51,9 @@ binary-arch: build install
 	dh_testroot
 	dh_installchangelogs
 	dh_installdocs
-	dh_strip
+	dh_strip -ppython-pylibacl --dbg-package=python-pylibacl-dbg
+	rm -rf $(DBGROOT)/usr/share/doc/python-pylibacl-dbg
+	ln -s python-pylibacl $(DBGROOT)/usr/share/doc/python-pylibacl-dbg
 	dh_compress -X.js
 	dh_fixperms
 	dh_pysupport
