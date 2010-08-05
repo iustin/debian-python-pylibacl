@@ -35,15 +35,15 @@ clean:
 	rm -rf build html
 	rm -f posix1e.so
 	rm -f $(PYVERS:%=build-python%)
-	dh_clean 
+	dh_clean
 
 install: build $(PYVERS:%=install-python%)
 	find $(DBGROOT) ! -type d ! -name '*_d.so' | xargs rm -f
 	find $(DBGROOT) -depth -empty -print0|xargs -r0 rmdir
 
 install-python%:
-	python$* setup.py install --root $(CURDIR)/$(PKGROOT) --install-layout=deb
-	python$*-dbg setup.py install --root $(CURDIR)/$(DBGROOT) --install-layout=deb
+	python$* setup.py install --root $(PKGROOT) --install-layout=deb
+	python$*-dbg setup.py install --root $(DBGROOT) --install-layout=deb
 
 # Build architecture-dependent files here.
 binary-arch: build install
