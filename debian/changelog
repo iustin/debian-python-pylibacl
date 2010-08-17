@@ -1,3 +1,9 @@
+python-pylibacl (0.5.0-3) unstable; urgency=low
+
+  * Remove old Replaces/Breaks
+
+ -- Iustin Pop <iustin@debian.org>  Tue, 17 Aug 2010 23:18:13 +0200
+
 python-pylibacl (0.5.0-2) unstable; urgency=low
 
   * Apply a modified version of the Ubuntu patch for enabling debug
