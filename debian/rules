@@ -12,14 +12,17 @@
 export DH_OPTIONS
 
 PYVERS := $(shell pyversions -vr)
+PY3VERS := $(shell py3versions -vr)
 
 PKGROOT=debian/python-pylibacl
 DBGROOT=debian/python-pylibacl-dbg
+PKG3ROOT=debian/python3-pylibacl
+DBG3ROOT=debian/python3-pylibacl-dbg
 
 build: build-arch build-indep
 	touch $@
 
-build-arch: $(PYVERS:%=build-python%)
+build-arch: $(PYVERS:%=build-python%) $(PY3VERS:%=build-python%)
 	touch $@
 
 build-python%:
@@ -37,15 +40,20 @@ clean:
 	rm -f build-arch-stamp build-indep #CONFIGURE-STAMP#
 	$(MAKE) clean
 	rm -f $(PYVERS:%=build-python%)
+	rm -f $(PY3VERS:%=build-python%)
 	dh_clean
 
-install: build $(PYVERS:%=install-python%)
+install: build $(PYVERS:%=install-python%) $(PY3VERS:%=install-python%)
 	find $(DBGROOT) ! -type d ! -name '*_d.so' | xargs rm -f
 	find $(DBGROOT) -depth -empty -print0|xargs -r0 rmdir
 
-install-python%:
-	python$* setup.py install --root $(PKGROOT) --install-layout=deb
-	python$*-dbg setup.py install --root $(DBGROOT) --install-layout=deb
+install-python2%:
+	python2$* setup.py install --root $(PKGROOT) --install-layout=deb
+	python2$*-dbg setup.py install --root $(DBGROOT) --install-layout=deb
+
+install-python3%:
+	python3$* setup.py install --root $(PKG3ROOT) --install-layout=deb
+	python3$*-dbg setup.py install --root $(DBG3ROOT) --install-layout=deb
 
 # Build architecture-dependent files here.
 binary-arch: build install
@@ -55,11 +63,15 @@ binary-arch: build install
 	dh_installdocs
 	dh_sphinxdoc
 	dh_strip -ppython-pylibacl --dbg-package=python-pylibacl-dbg
+	dh_strip -ppython3-pylibacl --dbg-package=python3-pylibacl-dbg
 	rm -rf $(DBGROOT)/usr/share/doc/python-pylibacl-dbg
 	ln -s python-pylibacl $(DBGROOT)/usr/share/doc/python-pylibacl-dbg
+	rm -rf $(DBG3ROOT)/usr/share/doc/python3-pylibacl-dbg
+	ln -s python3-pylibacl $(DBG3ROOT)/usr/share/doc/python3-pylibacl-dbg
 	dh_compress -X.js
 	dh_fixperms
 	dh_python2
+	dh_python3
 	dh_installdeb
 	dh_shlibdeps
 	dh_gencontrol
