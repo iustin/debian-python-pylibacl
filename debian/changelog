@@ -1,3 +1,13 @@
+python-pylibacl (0.5.1-1) unstable; urgency=low
+
+  * New upstream version: bugfixes for refcount leaks and possible
+    NULL-pointer dereferences
+  * Add packages for Python3
+  * Switch from python-support to dh_python2/dh_python3
+  * Standards Version 3.9.3 (no changes needed)
+
+ -- Iustin Pop <iustin@debian.org>  Sun, 13 May 2012 22:19:00 +0200
+
 python-pylibacl (0.5.0-3) unstable; urgency=low
 
   * Remove old Replaces/Breaks
