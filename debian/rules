@@ -16,7 +16,10 @@ PYVERS := $(shell pyversions -vr)
 PKGROOT=debian/python-pylibacl
 DBGROOT=debian/python-pylibacl-dbg
 
-build: $(PYVERS:%=build-python%) build-indep
+build: build-arch build-indep
+	touch $@
+
+build-arch: $(PYVERS:%=build-python%)
 	touch $@
 
 build-python%:
@@ -50,12 +53,13 @@ binary-arch: build install
 	dh_testroot
 	dh_installchangelogs
 	dh_installdocs
+	dh_sphinxdoc
 	dh_strip -ppython-pylibacl --dbg-package=python-pylibacl-dbg
 	rm -rf $(DBGROOT)/usr/share/doc/python-pylibacl-dbg
 	ln -s python-pylibacl $(DBGROOT)/usr/share/doc/python-pylibacl-dbg
 	dh_compress -X.js
 	dh_fixperms
-	dh_pysupport
+	dh_python2
 	dh_installdeb
 	dh_shlibdeps
 	dh_gencontrol

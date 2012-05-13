@@ -3,16 +3,18 @@ Section: python
 Priority: optional
 Maintainer: Iustin Pop <iustin@debian.org>
 Build-Depends: debhelper (>= 7),
- python (>= 2.6.2), python-all-dev (>= 2.6.2), python-all-dbg,
- python-support (>= 0.6), libacl1-dev, python-setuptools, python-sphinx
-Standards-Version: 3.9.1
+ python (>= 2.6.6-3~), python-all-dev (>= 2.6.6-3~), python-all-dbg,
+ libacl1-dev, python-setuptools,
+ python-sphinx (>= 1.0.7+dfsg) | python3-sphinx
+Standards-Version: 3.9.3
 Homepage: http://pylibacl.sourceforge.net/
 Vcs-Browser: http://git.k1024.org/debian-pylibacl.git
 Vcs-Git: git://git.k1024.org/debian-pylibacl.git
 
 Package: python-pylibacl
 Architecture: any
-Depends: ${python:Depends}, ${shlibs:Depends}, ${misc:Depends}
+Depends: ${python:Depends}, ${shlibs:Depends}, ${misc:Depends},
+ ${sphinxdoc:Depends}
 Provides: ${python:Provides}
 Suggests: python-pylibacl-dbg
 Description: module for manipulating POSIX.1e ACLs
