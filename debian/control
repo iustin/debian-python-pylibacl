@@ -4,7 +4,7 @@ Priority: optional
 Maintainer: Iustin Pop <iustin@debian.org>
 Build-Depends: debhelper (>= 7),
  python (>= 2.6.2), python-all-dev (>= 2.6.2), python-all-dbg,
- python-support (>= 0.6), libacl1-dev, python-setuptools, python-epydoc
+ python-support (>= 0.6), libacl1-dev, python-setuptools, python-sphinx
 Standards-Version: 3.9.1
 Homepage: http://pylibacl.sourceforge.net/
 Vcs-Browser: http://git.k1024.org/debian-pylibacl.git

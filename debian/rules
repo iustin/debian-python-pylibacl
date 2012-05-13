@@ -25,15 +25,14 @@ build-python%:
 	touch $@
 
 build-indep:
-	make doc
+	$(MAKE) doc
 	touch $@
 
 clean:
 	dh_testdir
 	dh_testroot
 	rm -f build-arch-stamp build-indep #CONFIGURE-STAMP#
-	rm -rf build html
-	rm -f posix1e.so
+	$(MAKE) clean
 	rm -f $(PYVERS:%=build-python%)
 	dh_clean
 
