@@ -41,6 +41,7 @@ clean:
 	$(MAKE) clean
 	rm -f $(PYVERS:%=build-python%)
 	rm -f $(PY3VERS:%=build-python%)
+	rm -rf pylibacl.egg-info
 	dh_clean
 
 install: build $(PYVERS:%=install-python%) $(PY3VERS:%=install-python%)
