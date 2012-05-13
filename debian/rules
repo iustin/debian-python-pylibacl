@@ -23,6 +23,7 @@ build: build-arch build-indep
 	touch $@
 
 build-arch: $(PYVERS:%=build-python%) $(PY3VERS:%=build-python%)
+	$(MAKE) doc
 	touch $@
 
 build-python%:
@@ -31,13 +32,12 @@ build-python%:
 	touch $@
 
 build-indep:
-	$(MAKE) doc
 	touch $@
 
 clean:
 	dh_testdir
 	dh_testroot
-	rm -f build-arch-stamp build-indep #CONFIGURE-STAMP#
+	rm -f build-indep build-arch
 	$(MAKE) clean
 	rm -f $(PYVERS:%=build-python%)
 	rm -f $(PY3VERS:%=build-python%)
