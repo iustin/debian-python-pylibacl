@@ -1,0 +1,10 @@
+/MANIFEST
+/build
+/dist
+/doc/doctrees
+/doc/html
+/posix1e.html
+/posix1e.so
+/posix1e.txt
+/pylibacl.egg-info
+*.py[co]
