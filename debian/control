@@ -50,7 +50,7 @@ Description: module for manipulating POSIX.1e ACLs (Python3 version)
  manipulation of the POSIX.1e-compliant filesystem ACLs present
  in some operating systems (GNU/Linux included).
  .
- This package contains the extension build for the Python3
+ This package contains the extension built for the Python3
  interpreter.
 
 Package: python3-pylibacl-dbg
