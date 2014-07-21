@@ -6,7 +6,7 @@ POSIX.1e Access Control Lists present in some OS/file-systems
 combinations.
 
 Downloads: go to https://github.com/iustin/pylibacl/downloads. Latest
-version is 0.5.1. The source repository is either
+version is 0.5.2. The source repository is either
 at `<git://git.k1024.org/pylibacl.git>`_ or
 at https://github.com/iustin/pylibacl.
 
@@ -20,7 +20,7 @@ pylibacl has been written and tested on Linux, kernel v2.4 or newer,
 with XFS filesystems; ext2/ext3 should also work. Since release 0.4.0,
 FreeBSD 7 also has quite good support. If any other platform
 implements the POSIX.1e draft, pylibacl can be used. I heard that
-Solaris does, but I can't test it yet.
+Solaris does, but I can't test it.
 
 - Python 2.4 or newer
 - operating system:
@@ -33,7 +33,7 @@ Solaris does, but I can't test it yet.
 License
 -------
 
-pylibacl is Copyright (C) 2002-2009, 2012 Iustin Pop.
+pylibacl is Copyright (C) 2002-2009, 2012, 2014 Iustin Pop.
 
 pylibacl is free software; you can redistribute it and/or modify it under the
 terms of the GNU Lesser General Public License as published by the Free
