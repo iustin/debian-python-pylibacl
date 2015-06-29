@@ -7,7 +7,7 @@ Build-Depends: debhelper (>= 7), dh-python,
  python3-all, python3-all-dev, python3-all-dbg,
  libacl1-dev, python-setuptools, python3-setuptools,
  python-sphinx (>= 1.0.7+dfsg) | python3-sphinx
-Standards-Version: 3.9.5
+Standards-Version: 3.9.6
 Homepage: http://pylibacl.k1024.org/
 Vcs-Browser: http://git.k1024.org/debian-pylibacl.git
 Vcs-Git: git://git.k1024.org/debian-pylibacl.git
