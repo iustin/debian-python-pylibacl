@@ -18,7 +18,7 @@ elif u_sysname == "GNU/kFreeBSD":
     libs.append("acl")
 elif u_sysname == "FreeBSD":
     macros.append(("HAVE_FREEBSD", None))
-    if u_release.startswith("7."):
+    if int(u_release.split(".", 1)[0]) >= 7:
         macros.append(("HAVE_LEVEL2", None))
 elif u_sysname == "Darwin":
     libs.append("pthread")
@@ -30,14 +30,14 @@ long_desc = """This is a C extension module for Python which
 implements POSIX ACLs manipulation. It is a wrapper on top
 of the systems's acl C library - see acl(5)."""
 
-version = "0.5.2"
+version = "0.5.3"
 
 setup(name="pylibacl",
       version=version,
       description="POSIX.1e ACLs for python",
       long_description=long_desc,
       author="Iustin Pop",
-      author_email="iusty@k1024.org",
+      author_email="iustin@k1024.org",
       url="http://pylibacl.k1024.org/",
       license="LGPL",
       ext_modules=[Extension("posix1e", ["acl.c"],
