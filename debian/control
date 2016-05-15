@@ -16,53 +16,65 @@ X-Python3-Version: >= 3.0
 
 Package: python-pylibacl
 Architecture: any
-Depends: ${python:Depends}, ${shlibs:Depends}, ${misc:Depends},
- ${sphinxdoc:Depends}
+Depends: ${python:Depends}, ${shlibs:Depends}, ${misc:Depends}
 Provides: ${python:Provides}
-Suggests: python-pylibacl-dbg
+Suggests: python-pylibacl-dbg, python-pylibacl-doc
 Description: module for manipulating POSIX.1e ACLs
  pylibacl is a Python interface to the libacl library. It allows
  manipulation of the POSIX.1e-compliant filesystem ACLs present
  in some operating systems (GNU/Linux included).
+ .
+ This package contains the library for Python 2.
 
 Package: python-pylibacl-dbg
-Priority: extra
 Section: debug
+Priority: extra
 Architecture: any
-Depends: python-pylibacl (= ${binary:Version}), python-dbg,
- ${shlibs:Depends}, ${misc:Depends}
+Depends: python-pylibacl (= ${binary:Version}), python-dbg, ${shlibs:Depends},
+ ${misc:Depends}, ${python:Depends}
+Provides: ${python:Provides}
 Description: module for manipulating POSIX.1e ACLs (debug extension)
  pylibacl is a Python interface to the libacl library. It allows
  manipulation of the POSIX.1e-compliant filesystem ACLs present
  in some operating systems (GNU/Linux included).
  .
- This package contains the extension built for the Python debug
- interpreter.
+ This package contains the library for the Python 2 debug interpreter.
 
 Package: python3-pylibacl
 Architecture: any
-Depends: ${python3:Depends}, ${shlibs:Depends}, ${misc:Depends},
- ${sphinxdoc:Depends}
+Depends: ${python3:Depends}, ${shlibs:Depends}, ${misc:Depends}
 Provides: ${python3:Provides}
-Suggests: python3-pylibacl-dbg
+Suggests: python3-pylibacl-dbg, python-pylibacl-doc
 Description: module for manipulating POSIX.1e ACLs (Python3 version)
  pylibacl is a Python interface to the libacl library. It allows
  manipulation of the POSIX.1e-compliant filesystem ACLs present
  in some operating systems (GNU/Linux included).
  .
- This package contains the extension built for the Python3
- interpreter.
+ This package contains the library for Python 3.
 
 Package: python3-pylibacl-dbg
-Priority: extra
 Section: debug
+Priority: extra
 Architecture: any
 Depends: python3-pylibacl (= ${binary:Version}), python3-dbg,
- ${shlibs:Depends}, ${misc:Depends}
+ ${shlibs:Depends}, ${misc:Depends}, ${python3:Depends}
+Provides: ${python3:Provides}
 Description: module for manipulating POSIX.1e ACLs (Python3 debug extension)
  pylibacl is a Python interface to the libacl library. It allows
  manipulation of the POSIX.1e-compliant filesystem ACLs present
  in some operating systems (GNU/Linux included).
  .
- This package contains the extension built for the Python3 debug
- interpreter.
+ This package contains the library for the Python 3 debug interpreter.
+
+Package: python-pylibacl-doc
+Architecture: all
+Section: doc
+Replaces: python-pylibacl (<< 0.5.3-1)
+Breaks: python-pylibacl (<< 0.5.3-1)
+Depends: ${misc:Depends}, ${sphinxdoc:Depends}
+Description: module for manipulating POSIX.1e ACLs (documentation)
+ pylibacl is a Python interface to the libacl library. It allows
+ manipulation of the POSIX.1e-compliant filesystem ACLs present
+ in some operating systems (GNU/Linux included).
+ .
+ This package contains the HTML documentation for the library.

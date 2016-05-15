@@ -4,5 +4,5 @@ Abstract: Documents the API of the Python pylibacl library
 Section: Programming/Python
 
 Format: HTML
-Index: /usr/share/doc/python-pylibacl/html/index.html
-Files: /usr/share/doc/python-pylibacl/html/*.html
+Index: /usr/share/doc/python-pylibacl-doc/html/index.html
+Files: /usr/share/doc/python-pylibacl-doc/html/*.html
