@@ -1,0 +1,3 @@
+Tests: simple run-testsuite-if-acls-enabled
+Depends: @, acl
+Restrictions: allow-stderr
