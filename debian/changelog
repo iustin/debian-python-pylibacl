@@ -1,10 +1,18 @@
-python-pylibacl (0.5.3-1~1.gbp93a8b4) UNRELEASED; urgency=medium
+python-pylibacl (0.5.3-1) unstable; urgency=medium
 
-  ** SNAPSHOT build @93a8b420c666f3a6d18dd6f2ac1cd4316269188c **
+  * Imported Upstream version 0.5.3; main changes:
+    - improve FreeBSD support
+    - fix qualifier overflow issues due to wrong types
+  * Improve hardening of the package (all except pie, which breaks the
+    build)
+  * Switch debian/copyright to dep5
+  * Switch debian packaging repo over to alioth
+  * Switch build system to dh and pybuild
+  * Split documentation into separate package, in order to reduce the
+    dependencies for the python2 package
+  * Add autopkg tests
 
-  * Imported Upstream version 0.5.3
-
- -- Iustin Pop <iustin@debian.org>  Sun, 15 May 2016 04:40:14 +0200
+ -- Iustin Pop <iustin@debian.org>  Sun, 15 May 2016 05:45:03 +0200
 
 python-pylibacl (0.5.2-2) unstable; urgency=medium
 
