@@ -1,3 +1,11 @@
+python-pylibacl (0.5.3-1~1.gbp93a8b4) UNRELEASED; urgency=medium
+
+  ** SNAPSHOT build @93a8b420c666f3a6d18dd6f2ac1cd4316269188c **
+
+  * Imported Upstream version 0.5.3
+
+ -- Iustin Pop <iustin@debian.org>  Sun, 15 May 2016 04:40:14 +0200
+
 python-pylibacl (0.5.2-2) unstable; urgency=medium
 
   * Fix building with Sphinx 1.3 (Closes: #787172).
