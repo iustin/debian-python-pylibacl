@@ -1,7 +1,7 @@
-Format: http://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-name: pylibacl
 Upstream-contact: iustin@k1024.org, https://github.com/iustin/pylibacl
-Source: http://pylibacl.k1024.org/
+Source: https://pylibacl.k1024.org/
 Copyright: 2002-2009, 2012, 2014, 2015 Iustin Pop
 
 Files: *

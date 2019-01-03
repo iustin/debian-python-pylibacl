@@ -1,3 +1,17 @@
+python-pylibacl (0.5.3-2) unstable; urgency=medium
+
+  * Refresh packaging for upcoming release:
+    - switch Vcs URLs to Salsa
+    - switch watch file and copyright URLs to https
+    - update standards version (remove 'extra' priority)
+    - drop obsolete Xs-Python* headers
+    - add Rules-Requires-Root: no
+    - switch to debhelper compat level 12
+  * Do a source-full upload to include upstream tarball signature in the
+    archive.
+
+ -- Iustin Pop <iustin@debian.org>  Thu, 03 Jan 2019 10:16:25 +0100
+
 python-pylibacl (0.5.3-1) unstable; urgency=medium
 
   * Imported Upstream version 0.5.3; main changes:
