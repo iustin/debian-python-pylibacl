@@ -1,12 +1,12 @@
 #!/bin/sh
 
-TESTFILE="$ADTTMP/foo"
+TESTFILE="$AUTOPKGTEST_TMP/foo"
 
 touch "$TESTFILE"
 
 if setfacl -m u:root:r "$TESTFILE"; then
-  echo "Temporary directory '$ADTTMP' has ACLs enabled, running tests"
-  export TEST_DIR="$ADTTMP"
+  echo "Temporary directory '$AUTOPKGTEST_TMP' has ACLs enabled, running tests"
+  export TEST_DIR="$AUTOPKGTEST_TMP"
   echo "* testing Python 2"
   python2 test/test_acls.py
   echo "* testing Python 2 debug package"
@@ -16,6 +16,6 @@ if setfacl -m u:root:r "$TESTFILE"; then
   echo "* testing Python 3 debug package"
   python3-dbg test/test_acls.py
 else
-  echo "Temporary directory '$ADTTMP' doesn't have extended attributes enabled"
+  echo "Temporary directory '$AUTOPKGTEST_TMP' doesn't have extended attributes enabled"
   echo "Skipping the tests :("
 fi
