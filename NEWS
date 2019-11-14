@@ -1,8 +1,27 @@
 News
 ====
 
+Version 0.5.4
+-------------
+
+*released Thu, 14 Nov 2019*
+
+Maintenance release:
+
+- Switch build system to Python 3 by default (can be overridden if
+  needed).
+- Internal improvements for better cpychecker support.
+- Fix compatibility with PyPy.
+- Test improvements (both local and on Travis), testing more variations
+  (debug, PyPy).
+- Improve test coverage, and allow gathering test coverage results.
+- Drop support (well, drop testing) for Python lower than 2.7.
+- Minor documentation improvements (closes #9, #12).
+
 Version 0.5.3
 -------------
+
+*released Thu, 30 Apr 2015*
 
 FreeBSD fixes:
 
@@ -15,10 +34,14 @@ FreeBSD fixes:
 Version 0.5.2
 -------------
 
+*released Sat, 24 May 2014*
+
 No visible changes release: just fix tests when running under pypy.
 
 Version 0.5.1
 -------------
+
+*released Sun, 13 May 2012*
 
 A bug-fix only release. Critical bugs (memory leaks and possible
 segmentation faults) have been fixed thanks to Dave Malcolm and his
@@ -36,16 +59,20 @@ SourceForge to GitHub.
 Version 0.5
 -----------
 
+*released Sun, 27 Dec 2009*
+
 Added support for Python 3.x and improved support for Unicode filenames.
 
 Version 0.4
 -----------
 
+*released Sat, 28 Jun 2008*
+
 License
 ~~~~~~~
 
 Starting with this version, pylibacl is licensed under LGPL 2.1,
-Febryary 1999 or any later versions (see README and COPYING).
+Febryary 1999 or any later versions (see README.rst and COPYING).
 
 Linux support
 ~~~~~~~~~~~~~
@@ -96,6 +123,8 @@ Many functions have now unittests, which is a good thing.
 
 Version 0.3
 -----------
+
+*released Sun, 21 Oct 2007*
 
 Linux support
 ~~~~~~~~~~~~~

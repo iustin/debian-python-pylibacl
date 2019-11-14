@@ -1,14 +1,14 @@
 pylibacl
 ========
 
-This is a Python 2.4+ extension module allows you to manipulate the
+This is a Python 2.7+ extension module allows you to manipulate the
 POSIX.1e Access Control Lists present in some OS/file-systems
 combinations.
 
-Downloads: go to http://pylibacl.k1024.org/downloads. Latest
-version is 0.5.3. The source repository is either
-at `<git://git.k1024.org/pylibacl.git>`_ or
-at https://github.com/iustin/pylibacl.
+Downloads: go to http://pylibacl.k1024.org/downloads. Latest version
+is 0.5.4. The source repository is either at
+https://git.k1024.org/pylibacl.git or at
+https://github.com/iustin/pylibacl.
 
 For any issues, please file bugs at
 https://github.com/iustin/pylibacl/issues.
@@ -22,13 +22,32 @@ FreeBSD 7 also has quite good support. If any other platform
 implements the POSIX.1e draft, pylibacl can be used. I heard that
 Solaris does, but I can't test it.
 
-- Python 2.4 or newer
-- operating system:
+- Python 2.7 or newer.
+- Operating system:
     - Linux, kernel v2.4 or newer, and the libacl library and
       development packages (all modern distributions should have this,
       under various names); also the file-systems you use must have
-      ACLs turned on, either as a compile or mount option
-    - FreeBSD 7.0 or newer
+      ACLs turned on, either as a compile or mount option.
+    - FreeBSD 7.0 or newer.
+- The sphinx python module, for your python version, if building the
+  documentation.
+
+Note: to build from source, by default, Python 3 is needed. It can
+still be built with Python 2, by calling `make PYTHON=python2`.
+
+FreeBSD
++++++++
+
+Note that on FreeBSD, ACLs are not enabled by default (at least on UFS
+file systems). To enable them, run `tunefs -a enabled` on the file
+system in question (after mounting it read-only). Then install:
+
+- pkg install py36-setuptools py36-sphinx
+
+or:
+
+- pkg install py37-setuptools
+
 
 License
 -------
