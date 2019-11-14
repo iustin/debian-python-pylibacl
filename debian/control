@@ -6,7 +6,7 @@ Build-Depends: debhelper-compat (= 12), dh-python,
  python (>= 2.6.6-3~), python-all-dev (>= 2.6.6-3~), python-all-dbg,
  python3-all, python3-all-dev, python3-all-dbg,
  libacl1-dev, python-setuptools, python3-setuptools,
- python-sphinx (>= 1.0.7+dfsg) | python3-sphinx
+ python3-sphinx
 Standards-Version: 4.3.0
 Homepage: http://pylibacl.k1024.org/
 Vcs-Browser: https://salsa.debian.org/debian/python-pylibacl
