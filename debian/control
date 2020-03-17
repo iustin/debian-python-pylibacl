@@ -3,7 +3,6 @@ Section: python
 Priority: optional
 Maintainer: Iustin Pop <iustin@debian.org>
 Build-Depends: debhelper-compat (= 12), dh-python,
- python (>= 2.6.6-3~), python-all-dev (>= 2.6.6-3~), python-all-dbg,
  python3-all, python3-all-dev, python3-all-dbg,
  libacl1-dev, python-setuptools, python3-setuptools,
  python3-sphinx
@@ -12,31 +11,6 @@ Homepage: http://pylibacl.k1024.org/
 Vcs-Browser: https://salsa.debian.org/debian/python-pylibacl
 Vcs-Git: https://salsa.debian.org/debian/python-pylibacl.git
 Rules-Requires-Root: no
-
-Package: python-pylibacl
-Architecture: any
-Depends: ${python:Depends}, ${shlibs:Depends}, ${misc:Depends}
-Provides: ${python:Provides}
-Suggests: python-pylibacl-dbg, python-pylibacl-doc
-Description: module for manipulating POSIX.1e ACLs
- pylibacl is a Python interface to the libacl library. It allows
- manipulation of the POSIX.1e-compliant filesystem ACLs present
- in some operating systems (GNU/Linux included).
- .
- This package contains the library for Python 2.
-
-Package: python-pylibacl-dbg
-Section: debug
-Architecture: any
-Depends: python-pylibacl (= ${binary:Version}), python-dbg, ${shlibs:Depends},
- ${misc:Depends}, ${python:Depends}
-Provides: ${python:Provides}
-Description: module for manipulating POSIX.1e ACLs (debug extension)
- pylibacl is a Python interface to the libacl library. It allows
- manipulation of the POSIX.1e-compliant filesystem ACLs present
- in some operating systems (GNU/Linux included).
- .
- This package contains the library for the Python 2 debug interpreter.
 
 Package: python3-pylibacl
 Architecture: any
