@@ -4,8 +4,7 @@ Priority: optional
 Maintainer: Iustin Pop <iustin@debian.org>
 Build-Depends: debhelper-compat (= 12), dh-python,
  python3-all, python3-all-dev, python3-all-dbg,
- libacl1-dev, python-setuptools, python3-setuptools,
- python3-sphinx
+ libacl1-dev, python3-setuptools, python3-sphinx
 Standards-Version: 4.4.1
 Homepage: http://pylibacl.k1024.org/
 Vcs-Browser: https://salsa.debian.org/debian/python-pylibacl
