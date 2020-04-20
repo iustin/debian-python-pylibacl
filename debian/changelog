@@ -2,8 +2,9 @@ python-pylibacl (0.5.4-3) unstable; urgency=medium
 
   * Remove python-setuptools dependency, not needed, and allows really
     fixing the Python 2 bug (Closes: #938073).
+  * Bump standards version (no changes needed).
 
- -- Iustin Pop <iustin@debian.org>  Mon, 20 Apr 2020 23:34:53 +0200
+ -- Iustin Pop <iustin@debian.org>  Mon, 20 Apr 2020 23:37:21 +0200
 
 python-pylibacl (0.5.4-2) unstable; urgency=medium
 
