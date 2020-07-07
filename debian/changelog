@@ -1,6 +1,7 @@
 python-pylibacl (0.5.4-4) UNRELEASED; urgency=low
 
   * Use secure URI in Homepage field.
+  * Fix field name case in debian/copyright (Upstream-name => Upstream-Name).
 
  -- Debian Janitor <janitor@jelmer.uk>  Tue, 07 Jul 2020 15:03:35 -0000
 
