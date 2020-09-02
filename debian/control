@@ -16,6 +16,7 @@ Architecture: any
 Depends: ${python3:Depends}, ${shlibs:Depends}, ${misc:Depends}
 Provides: ${python3:Provides}
 Suggests: python3-pylibacl-dbg, python-pylibacl-doc
+Multi-Arch: same
 Description: module for manipulating POSIX.1e ACLs (Python3 version)
  pylibacl is a Python interface to the libacl library. It allows
  manipulation of the POSIX.1e-compliant filesystem ACLs present
@@ -29,6 +30,7 @@ Architecture: any
 Depends: python3-pylibacl (= ${binary:Version}), python3-dbg,
  ${shlibs:Depends}, ${misc:Depends}, ${python3:Depends}
 Provides: ${python3:Provides}
+Multi-Arch: same
 Description: module for manipulating POSIX.1e ACLs (Python3 debug extension)
  pylibacl is a Python interface to the libacl library. It allows
  manipulation of the POSIX.1e-compliant filesystem ACLs present
@@ -42,6 +44,7 @@ Section: doc
 Replaces: python-pylibacl (<< 0.5.3-1)
 Breaks: python-pylibacl (<< 0.5.3-1)
 Depends: ${misc:Depends}, ${sphinxdoc:Depends}
+Multi-Arch: foreign
 Description: module for manipulating POSIX.1e ACLs (documentation)
  pylibacl is a Python interface to the libacl library. It allows
  manipulation of the POSIX.1e-compliant filesystem ACLs present
