@@ -10,8 +10,9 @@ python-pylibacl (0.6.0-1) unstable; urgency=low
   * Workaround issues with 'egg' files, by ignoring them as explained in
     https://wiki.debian.org/Python/FAQ section 4.
   * New standards version 4.5.1, no changes needed.
+  * Switch to debhelper v13.
 
- -- Iustin Pop <iustin@debian.org>  Sun, 29 Nov 2020 03:25:03 +0100
+ -- Iustin Pop <iustin@debian.org>  Sun, 29 Nov 2020 03:28:33 +0100
 
 python-pylibacl (0.5.4-3) unstable; urgency=medium
 
