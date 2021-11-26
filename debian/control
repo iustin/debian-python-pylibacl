@@ -41,8 +41,6 @@ Description: module for manipulating POSIX.1e ACLs (Python3 debug extension)
 Package: python-pylibacl-doc
 Architecture: all
 Section: doc
-Replaces: python-pylibacl (<< 0.5.3-1)
-Breaks: python-pylibacl (<< 0.5.3-1)
 Depends: ${misc:Depends}, ${sphinxdoc:Depends}
 Multi-Arch: foreign
 Description: module for manipulating POSIX.1e ACLs (documentation)
