@@ -1,4 +1,3 @@
 #!/bin/sh
 
 python3 -c 'import posix1e; print(posix1e)'
-python3-dbg -c 'import posix1e; print(posix1e)'

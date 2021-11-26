@@ -1,12 +1,18 @@
-python-pylibacl (0.6.0-2) UNRELEASED; urgency=medium
+python-pylibacl (0.6.0-2) unstable; urgency=medium
 
+  [ Debian Janitor ]
   * Remove constraints unnecessary since buster:
     + python-pylibacl-doc: Drop versioned constraint on python-pylibacl in
       Replaces.
     + python-pylibacl-doc: Drop versioned constraint on python-pylibacl in
       Breaks.
 
- -- Debian Janitor <janitor@jelmer.uk>  Sun, 17 Oct 2021 00:39:34 -0000
+  [ Iustin Pop ]
+  * Drop the debug package; no reverse dependencies, so this is
+    straightforward (Closes: #994365).
+  * Bump standards version (no changes).
+
+ -- Iustin Pop <iustin@debian.org>  Fri, 26 Nov 2021 13:13:53 +0100
 
 python-pylibacl (0.6.0-1) unstable; urgency=low
 

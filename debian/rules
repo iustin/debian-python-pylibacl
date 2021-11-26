@@ -27,10 +27,9 @@ override_dh_auto_clean:
 	$(MAKE) clean
 
 override_dh_strip:
-	dh_strip -ppython3-pylibacl --dbg-package=python3-pylibacl-dbg
+	dh_strip -ppython3-pylibacl
 
 override_dh_installdocs:
-	dh_installdocs --link-doc=python3-pylibacl -ppython3-pylibacl-dbg
 	dh_installdocs -A --remaining-packages README.md
 
 override_dh_installchangelogs:

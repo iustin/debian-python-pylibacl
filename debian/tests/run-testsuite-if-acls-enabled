@@ -9,8 +9,6 @@ if setfacl -m u:root:r "$TESTFILE"; then
   export TEST_DIR="$AUTOPKGTEST_TMP"
   echo "* testing Python 3"
   python3 tests/test_acls.py
-  echo "* testing Python 3 debug package"
-  python3-dbg tests/test_acls.py
 else
   echo "Temporary directory '$AUTOPKGTEST_TMP' doesn't have extended attributes enabled"
   echo "Skipping the tests :("
