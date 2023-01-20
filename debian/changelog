@@ -1,3 +1,10 @@
+python-pylibacl (0.6.0-3) unstable; urgency=medium
+
+  * Re-enable PIE (builds just fine nowadays) (Closes: #986190).
+  * Enable LTO builds (Closes: #1015601).
+
+ -- Iustin Pop <iustin@debian.org>  Fri, 20 Jan 2023 13:59:07 +0100
+
 python-pylibacl (0.6.0-2) unstable; urgency=medium
 
   [ Debian Janitor ]
