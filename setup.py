@@ -31,7 +31,7 @@ long_desc = """This is a C extension module for Python which
 implements POSIX ACLs manipulation. It is a wrapper on top
 of the systems's acl C library - see acl(5)."""
 
-version = "0.6.0"
+version = "0.7.0"
 
 setup(name="pylibacl",
       version=version,
@@ -45,7 +45,7 @@ setup(name="pylibacl",
                              libraries=libs,
                              define_macros=macros,
                              )],
-      python_requires = ">=3.4",
+      python_requires = ">=3.7",
       # Note: doesn't work since it's not a package. Sigh.
       package_data = {
           '': ['py.typed', 'posix1e.pyi'],
