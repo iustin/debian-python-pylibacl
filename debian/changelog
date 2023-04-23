@@ -8,8 +8,11 @@ python-pylibacl (0.7.0-1) sid; urgency=medium
   [ Iustin Pop ]
   * New (minor) upstream release (error handling improvements, testing
     improvements, adopt to more modern Python guidelines).
+  * Fix autopkgtests to actually run the upstream tests, and that it will
+    always used the installed version, no matter which flavour of sources
+    is passed to autopkg. Sigh.
 
- -- Iustin Pop <iustin@debian.org>  Sun, 23 Apr 2023 22:37:00 +0200
+ -- Iustin Pop <iustin@debian.org>  Sun, 23 Apr 2023 23:09:07 +0200
 
 python-pylibacl (0.6.0-3) unstable; urgency=medium
 
