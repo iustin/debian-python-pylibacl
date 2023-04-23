@@ -1,4 +1,4 @@
-python-pylibacl (0.7.0-1) sid; urgency=medium
+python-pylibacl (0.7.0-1) unstable; urgency=medium
 
   [ Debian Janitor ]
   * Set upstream metadata fields: Bug-Database, Bug-Submit, Repository-Browse.
