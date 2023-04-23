@@ -1,18 +1,20 @@
 # pylibacl
 
-This is a Python 3.4+ extension module allows you to manipulate the
+This is a Python 3.7+ extension module allows you to manipulate the
 POSIX.1e Access Control Lists present in some OS/file-systems
 combinations.
 
-Downloads: go to <http://pylibacl.k1024.org/downloads>. Latest version
-is 0.6.0. The source repository is either at
+Downloads: go to <https://pylibacl.k1024.org/downloads>. Latest
+version is 0.7.0. The source repository is either at
 <https://git.k1024.org/pylibacl.git> or at
 <https://github.com/iustin/pylibacl>.
 
 For any issues, please file bugs at
 <https://github.com/iustin/pylibacl/issues>.
 
-[![Travis](https://img.shields.io/travis/iustin/pylibacl)](https://travis-ci.org/iustin/pylibacl)
+See the `CONTRIBUTING.md` file for details on how to contribute.
+
+[![GitHub Workflow Status](https://img.shields.io/github/actions/workflow/status/iustin/pylibacl/ci.yml?branch=main)](https://github.com/iustin/pylibacl/actions/workflows/ci.yml)
 [![Codecov](https://img.shields.io/codecov/c/github/iustin/pylibacl)](https://codecov.io/gh/iustin/pylibacl)
 [![Read the Docs](https://img.shields.io/readthedocs/pylibacl)](http://pylibacl.readthedocs.io/en/latest/?badge=latest)
 [![GitHub issues](https://img.shields.io/github/issues/iustin/pylibacl)](https://github.com/iustin/pylibacl/issues)
@@ -33,7 +35,8 @@ FreeBSD 7 also has quite good support. If any other platform
 implements the POSIX.1e draft, pylibacl can be used. I heard that
 Solaris does, but I can't test it.
 
-- Python 3.4 or newer. Python 2.4+ was supported in the 0.5.x branch.
+- Python 3.7 or newer. Python 2.4+ was supported in the 0.5.x branch,
+  Python 3.4+ in the 0.6 branch.
 - Operating system:
     - Linux, kernel v2.4 or newer, and the libacl library and
       development packages (all modern distributions should have this,
@@ -55,9 +58,11 @@ or:
 
 - `pkg install py37-setuptools`
 
+## Security
 
-License
--------
+For reporting security vulnerabilities, please see `SECURITY.md`.
+
+## License
 
 pylibacl is Copyright (C) 2002-2009, 2012, 2014, 2015 Iustin Pop.
 
