@@ -1,10 +1,15 @@
-python-pylibacl (0.6.0-4) UNRELEASED; urgency=medium
+python-pylibacl (0.7.0-1) sid; urgency=medium
 
+  [ Debian Janitor ]
   * Set upstream metadata fields: Bug-Database, Bug-Submit, Repository-Browse.
   * Fix field name case in debian/copyright (Upstream-contact ⇒
     Upstream-Contact).
 
- -- Debian Janitor <janitor@jelmer.uk>  Wed, 16 Nov 2022 10:19:25 -0000
+  [ Iustin Pop ]
+  * New (minor) upstream release (error handling improvements, testing
+    improvements, adopt to more modern Python guidelines).
+
+ -- Iustin Pop <iustin@debian.org>  Sun, 23 Apr 2023 22:37:00 +0200
 
 python-pylibacl (0.6.0-3) unstable; urgency=medium
 
