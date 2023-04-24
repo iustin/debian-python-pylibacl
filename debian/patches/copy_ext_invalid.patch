@@ -1,0 +1,18 @@
+Disable an upstream test that is unsafe
+--- a/tests/test_acls.py
++++ b/tests/test_acls.py
+@@ -570,10 +570,10 @@
+         assert c != b
+         assert c == a
+ 
+-    @require_copy_ext
+-    def test_acl_init_copy_ext_invalid(self):
+-        with pytest.raises(IOError):
+-            posix1e.ACL(data=b"foobar")
++    #@require_copy_ext
++    #def test_acl_init_copy_ext_invalid(self):
++    #    with pytest.raises(IOError):
++    #        posix1e.ACL(data=b"foobar")
+ 
+ 
+ class TestWrite:

@@ -1,3 +1,11 @@
+python-pylibacl (0.7.0-2) unstable; urgency=medium
+
+  * Disable an unsafe upstream test since it causes segfaults on (at
+    least) s390x; similar tests were fixed to workaround the issue, but
+    this one was missed.
+
+ -- Iustin Pop <iustin@debian.org>  Mon, 24 Apr 2023 18:58:03 +0200
+
 python-pylibacl (0.7.0-1) unstable; urgency=medium
 
   [ Debian Janitor ]
