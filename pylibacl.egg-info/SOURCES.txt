@@ -1,3 +1,4 @@
+CONTRIBUTING.md
 COPYING
 MANIFEST.in
 Makefile
