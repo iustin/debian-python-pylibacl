@@ -1,3 +1,13 @@
+python-pylibacl (0.7.2-1) unstable; urgency=medium
+
+  * New upstream version(s), mainly without user-visible changes, but
+    fixing the typing module and adding more tests.
+  * Bump standards version (no changes needed).
+  * Remove inline shields.io badges from the documentation, so that it's
+    fully offline readable.
+
+ -- Iustin Pop <iustin@debian.org>  Sun, 23 Feb 2025 23:39:44 +0100
+
 python-pylibacl (0.7.0-2) unstable; urgency=medium
 
   * Disable an unsafe upstream test since it causes segfaults on (at
