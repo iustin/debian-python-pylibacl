@@ -5,7 +5,7 @@ Maintainer: Iustin Pop <iustin@debian.org>
 Build-Depends: debhelper-compat (= 13), dh-python,
  python3-all, python3-all-dev,
  libacl1-dev, python3-setuptools,
- python3-sphinx, python3-recommonmark
+ python3-sphinx, python3-myst-parser
 Standards-Version: 4.7.0
 Homepage: https://pylibacl.k1024.org/
 Vcs-Browser: https://salsa.debian.org/debian/python-pylibacl
