@@ -20,7 +20,7 @@ Thanks,
 Barry deFreese
 --- a/setup.py
 +++ b/setup.py
-@@ -22,6 +22,10 @@
+@@ -23,6 +23,10 @@
          macros.append(("HAVE_LEVEL2", None))
  elif u_sysname == "Darwin":
      libs.append("pthread")
