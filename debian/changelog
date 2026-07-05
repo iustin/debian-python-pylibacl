@@ -1,3 +1,11 @@
+python-pylibacl (0.7.3-0.1) unstable; urgency=medium
+
+  * Non-maintainer upload.
+  * New upstream release.
+    - Fixes FTBFS with Python 3.14 as default. (Closes: #1130351)
+
+ -- Adrian Bunk <bunk@debian.org>  Sun, 05 Jul 2026 13:01:39 +0300
+
 python-pylibacl (0.7.2-1) unstable; urgency=medium
 
   * New upstream version(s), mainly without user-visible changes, but
