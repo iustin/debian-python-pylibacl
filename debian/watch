@@ -1,6 +1,6 @@
-# format version number, currently 3; this line is compulsory!
-version=4
+Version: 5
 
-# the package is located on my own site, github deprecated downloads
-opts=pgpsigurlmangle=s/$/.asc/ \
-  https://pylibacl.k1024.org/downloads/pylibacl-(.+).tar.gz
+# Tarballs are hosted on upstream's own site with detached OpenPGP signatures.
+Source: https://pylibacl.k1024.org/downloads/
+Matching-Pattern: (?:.*/)?pylibacl-@ANY_VERSION@\.tar\.gz
+Pgp-Sig-Url-Mangle: s/$/.asc/

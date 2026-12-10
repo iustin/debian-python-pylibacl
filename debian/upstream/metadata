@@ -1,4 +1,8 @@
 ---
 Bug-Database: https://github.com/iustin/pylibacl/issues
 Bug-Submit: https://github.com/iustin/pylibacl/issues/new
+Changelog: https://github.com/iustin/pylibacl/blob/main/NEWS.md
+Documentation: https://pylibacl.readthedocs.io/
+Repository: https://github.com/iustin/pylibacl.git
 Repository-Browse: https://github.com/iustin/pylibacl
+Security-Contact: https://github.com/iustin/pylibacl/blob/main/SECURITY.md
