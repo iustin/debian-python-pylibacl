@@ -1,5 +1,108 @@
 # News
 
+## Version 0.8.0
+
+*released Wed, 09 Dec 2026*
+
+Security and robustness fixes, found by a security review of the C
+code. Upgrading is recommended, especially if you unpickle ACLs or
+pass serialised ACL data from elsewhere to `ACL(data=...)`.
+
+Important: Python 3.9 is now the minimum supported version. Python 3.7
+and 3.8 reached their end of life in 2023 and 2024, and the newest
+setuptools for Python 3.8 can't write the current (PEP 639) license
+metadata. Users of older Python versions can stay on 0.7.x.
+
+Tested with CPython 3.9-3.15 and PyPy 3.10-3.11.
+
+macOS is no longer listed as a build target: it hasn't compiled there
+since at least 2021 (#17), and its NFSv4-style ACLs don't fit this
+module's POSIX.1e API. `setup.py` now stops with a clear error on
+macOS instead of a compiler error.
+
+### Security and robustness fixes
+
+- `ACL(data=...)` and `ACL.__setstate__()` (and thus unpickling) now
+  check that the serialised data is as long as its header claims;
+  before, short data made libacl read past its end, which could
+  silently build an ACL from unrelated memory or crash. Data for more
+  than 8191 entries, the most a Linux ACL can hold, is also refused,
+  as libacl would overflow the C stack sorting them.
+- `Entry` and `Permset` objects whose entry was deleted with
+  `ACL.delete_entry()`, or whose ACL was re-initialised via
+  `__init__()` or `__setstate__()`, now raise `OSError` (`EINVAL`)
+  when used, instead of accessing freed memory. `ACL.append()` with
+  such an entry no longer leaves an empty entry behind in the ACL, and
+  re-initialising an ACL while iterating over it restarts the
+  iteration.
+- `ACL.applyto()` now raises `ValueError` when given a file descriptor
+  or file-like object together with `ACL_TYPE_DEFAULT`. Before, the
+  flag was ignored and the ACL was silently set as the access ACL;
+  default ACLs can only be set via a path.
+- Fixed a memory leak in `delete_default()`, which now also accepts
+  path-like objects.
+- Deleting a `Permset` attribute (e.g. `del permset.read`) now raises
+  `TypeError` instead of crashing the interpreter.
+- Setting a `Permset` attribute to any non-zero integer, however
+  large, now sets the permission; setting `Entry.tag_type` to a value
+  out of range now fails instead of wrapping to another tag.
+- Reading a `Permset` (as a string or via its attributes) now raises
+  `OSError` when libacl reports an error, instead of reporting the
+  permission as granted.
+- `ACL(fd=...)` with something that isn't a file descriptor now
+  raises the original `TypeError` or `ValueError`.
+- Comparing an `ACL`, or assigning a `Permset`, with an object that
+  fakes its class no longer reads that object's memory as an ACL.
+
+### Other changes
+
+- Errors are now raised and documented as `OSError` instead of its
+  old alias `IOError` (#32). Both names have referred to the same
+  class since Python 3.3, so existing `except IOError` code is
+  unaffected.
+- Type stubs: they are now actually installed, as a `posix1e-stubs`
+  package; before, `posix1e.pyi` was only in the source distribution,
+  so type checkers didn't see it for installed copies. They are also
+  more accurate: positional-only arguments are marked as such,
+  `Entry.parent` is read-only, `applyto()` and `has_extended()` accept
+  paths, file descriptors and file-like objects (and nothing else),
+  `to_any_text()` takes and returns `bytes`, `Permset.add` is no
+  longer a class method, and the classes are marked final, since they
+  can't be subclassed.
+- The README now has a section on how pylibacl differs from
+  `setfacl` (mask, default ACLs, `X`, recursion) (#27).
+- Documentation: documented the previously omitted `ACL_TYPE_*`,
+  `ACL_*_ERROR`, and `TEXT_*` constants, and corrected inaccurate API
+  docs (including `ACL.equiv_mode()` and `ACL.valid()`).
+
+### Packaging and development
+
+- Added a `pyproject.toml` (build-system only; the metadata stays in
+  `setup.py`), so builds no longer fall back to the deprecated
+  `setup.py install`. The license is now declared as the SPDX
+  expression `LGPL-2.1-or-later`, which needs setuptools 77 or newer
+  to build, and `make dist` now uses `python3 -m build --sdist
+  --no-isolation`. The unused `setup.cfg` (`bdist_rpm` settings) is
+  gone.
+- CI runs with a read-only token, and also tests with a debug build
+  of Python, with AddressSanitizer and UndefinedBehaviorSanitizer, and
+  checks the type stubs against the built module (`make typing-test`).
+- `make module-doctests` now fails when a doctest fails (#33), and
+  `make distcheck` works again.
+
+### Known issues
+
+These are in libacl, not pylibacl, but affect its users:
+
+- `ACL.__getstate__()` (and thus pickling) output includes
+  uninitialised padding bytes, which libacl's `acl_copy_ext()` copies
+  from its internal structures.
+- libacl versions before 2.4.0 follow symbolic links in the path-based
+  functions that `ACL(file=...)`, `ACL(filedef=...)`, `applyto()` with
+  a path and `delete_default()` use (CVE-2026-54369). Use libacl 2.4.0
+  or newer, or pass file descriptors where possible, when working on
+  paths that untrusted users can modify.
+
 ## Version 0.7.3
 
 *released Sun, 13 Jul 2025*

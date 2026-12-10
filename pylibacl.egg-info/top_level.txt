@@ -1,1 +1,2 @@
 posix1e
+posix1e-stubs

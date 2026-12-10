@@ -5,10 +5,9 @@ include README.md
 include CONTRIBUTING.md
 include SECURITY.md
 include acl.c
-include setup.cfg
+include pyproject.toml
 include doc/conf.py
 include doc/*.rst
 include doc/*.md
 include tests/*.py
-include py.typed
-include posix1e.pyi
+include posix1e-stubs/__init__.pyi

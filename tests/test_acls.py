@@ -33,6 +33,7 @@ import pytest  # type: ignore
 import contextlib
 import pathlib
 import io
+import struct
 
 import posix1e
 from posix1e import *
@@ -41,6 +42,17 @@ TEST_DIR = os.environ.get("TEST_DIR", ".")
 
 BASIC_ACL_TEXT = "u::rw,g::r,o::-"
 TEXT_0755 = "u::rwx,g::rx,o::rx"
+
+# libacl's serialised format: a size_t header holding the total size,
+# then fixed-size entries; both sizes depend on the platform.
+STATE_HDR_SIZE = struct.calcsize("N")
+
+def state_entry_size():
+    state = posix1e.ACL(text=BASIC_ACL_TEXT).__getstate__()
+    return (len(state) - STATE_HDR_SIZE) // 3
+
+def state_header(size):
+    return size.to_bytes(STATE_HDR_SIZE, sys.byteorder)
 
 # Permset permission information
 PERMSETS = [
@@ -65,8 +77,8 @@ ALL_TAG_DESCS = [i[1] for i in ALL_TAGS]
 
 # Fixtures and helpers
 
-def ignore_ioerror(errnum, fn, *args, **kwargs):
-    """Call a function while ignoring some IOErrors.
+def ignore_oserror(errnum, fn, *args, **kwargs):
+    """Call a function while ignoring some OSErrors.
 
     This is needed as some OSes (e.g. FreeBSD) return failure (EINVAL)
     when doing certain operations on an invalid ACL.
@@ -74,7 +86,7 @@ def ignore_ioerror(errnum, fn, *args, **kwargs):
     """
     try:
         fn(*args, **kwargs)
-    except IOError as err:
+    except OSError as err:
         if err.errno == errnum:
             return
         raise
@@ -83,6 +95,50 @@ def assert_acl_eq(a, b):
     if HAS_ACL_CHECK:
         assert a == b
     assert str(a) == str(b)
+
+def assert_stale(fn):
+    with pytest.raises(OSError, match="no longer valid") as exc:
+        fn()
+    assert exc.value.errno == errno.EINVAL
+
+def assert_stale_entry(e):
+    """Checks that every use of a stale Entry fails cleanly"""
+    assert_stale(lambda: e.tag_type)
+    assert_stale(lambda: e.qualifier)
+    assert_stale(lambda: str(e))
+    assert_stale(lambda: e.permset)
+    def set_tag():
+        e.tag_type = posix1e.ACL_OTHER
+    assert_stale(set_tag)
+    def set_qualifier():
+        e.qualifier = 1
+    assert_stale(set_qualifier)
+    other = posix1e.ACL(text=BASIC_ACL_TEXT)
+    good = next(iter(other))
+    assert_stale(lambda: e.copy(good))
+    assert_stale(lambda: good.copy(e))
+    assert_stale(lambda: other.append(e))
+    def set_permset():
+        e.permset = good.permset
+    assert_stale(set_permset)
+    # The parent link doesn't need the libacl entry.
+    assert e.parent is not None
+
+def assert_stale_permset(p):
+    """Checks that every use of a stale Permset fails cleanly"""
+    assert_stale(lambda: str(p))
+    assert_stale(lambda: p.read)
+    def set_read():
+        p.read = True
+    assert_stale(set_read)
+    assert_stale(p.clear)
+    assert_stale(lambda: p.add(posix1e.ACL_READ))
+    assert_stale(lambda: p.delete(posix1e.ACL_READ))
+    assert_stale(lambda: p.test(posix1e.ACL_READ))
+    good = next(iter(posix1e.ACL(text=BASIC_ACL_TEXT)))
+    def assign():
+        good.permset = p
+    assert_stale(assign)
 
 @pytest.fixture
 def testdir():
@@ -167,10 +223,8 @@ def as_iostream(call):
     closer = lambda r: r.close()
     return as_wrapper(call, opener, closer)
 
-NOT_BEFORE_36 = pytest.mark.xfail(condition="sys.version_info < (3,6)",
-                                  strict=True)
 NOT_PYPY = pytest.mark.xfail(condition="platform.python_implementation() == 'PyPy'",
-                                  strict=False)
+                                  strict=True)
 
 require_acl_from_mode = pytest.mark.skipif("not HAS_ACL_FROM_MODE")
 require_acl_check = pytest.mark.skipif("not HAS_ACL_CHECK")
@@ -178,22 +232,23 @@ require_acl_entry = pytest.mark.skipif("not HAS_ACL_ENTRY")
 require_extended_check = pytest.mark.skipif("not HAS_EXTENDED_CHECK")
 require_equiv_mode = pytest.mark.skipif("not HAS_EQUIV_MODE")
 require_copy_ext = pytest.mark.skipif("not HAS_COPY_EXT")
+# Linux's libacl keeps the other entries in place when one is deleted;
+# FreeBSD shifts them, so all Entry objects become invalid there.
+require_stable_entries = pytest.mark.skipif(
+    "not sys.platform.startswith('linux')")
 
 # Note: ACLs are valid only for files/directories, not symbolic links
 # themselves, so we only create valid symlinks.
 FILE_P = [
     get_file_name,
     as_bytes(get_file_name),
-    pytest.param(as_fspath(get_file_name),
-                 marks=[NOT_BEFORE_36, NOT_PYPY]),
+    as_fspath(get_file_name),
     get_dir,
     as_bytes(get_dir),
-    pytest.param(as_fspath(get_dir),
-                 marks=[NOT_BEFORE_36, NOT_PYPY]),
+    as_fspath(get_dir),
     get_valid_symlink,
     as_bytes(get_valid_symlink),
-    pytest.param(as_fspath(get_valid_symlink),
-                 marks=[NOT_BEFORE_36, NOT_PYPY]),
+    as_fspath(get_valid_symlink),
 ]
 
 FILE_D = [
@@ -229,8 +284,7 @@ DIR_D = [
 DIR_P = [
     get_dir,
     as_bytes(get_dir),
-    pytest.param(as_fspath(get_dir),
-                 marks=[NOT_BEFORE_36, NOT_PYPY]),
+    as_fspath(get_dir),
 ]
 
 ALL_P = FILE_P + FD_P
@@ -277,15 +331,22 @@ class TestLoad:
 
     def test_from_nonexisting(self, testdir):
         _, fname = get_file(testdir)
-        with pytest.raises(IOError):
+        with pytest.raises(OSError):
             posix1e.ACL(file="fname"+".no-such-file")
-        with pytest.raises(IOError):
+        with pytest.raises(OSError):
             posix1e.ACL(filedef="fname"+".no-such-file")
+
+    @pytest.mark.parametrize("bad", [object(), -1, "3"],
+                             ids=["object", "negative", "string"])
+    def test_from_non_fd(self, bad):
+        """The error from the fd conversion itself is kept"""
+        with pytest.raises((TypeError, ValueError)):
+            posix1e.ACL(fd=bad)
 
     def test_from_invalid_fd(self, testdir):
         fd, _ = get_file(testdir)
         os.close(fd)
-        with pytest.raises(IOError):
+        with pytest.raises(OSError):
             posix1e.ACL(fd=fd)
 
     def test_from_empty_invalid(self):
@@ -320,7 +381,7 @@ class TestLoad:
 
     def test_invalid_value_creation(self):
         """Test that creating an ACL from wrong specification fails"""
-        with pytest.raises(EnvironmentError):
+        with pytest.raises(OSError):
           posix1e.ACL(text="foobar")
         with pytest.raises(TypeError):
           posix1e.ACL(foo="bar")
@@ -347,18 +408,57 @@ class TestLoad:
         a = posix1e.ACL(text=TEXT_0755)
         b = posix1e.ACL(acl=a)
         assert_acl_eq(a, b)
-        with pytest.raises(IOError):
+        with pytest.raises(OSError):
             a.__init__(text='foobar')
         assert_acl_eq(a, b)
 
-    @pytest.mark.xfail(reason="Unreliable test, re-init doesn't always invalidate children")
     def test_double_init_breaks_children(self):
         acl = posix1e.ACL()
         e = acl.append()
         e.permset.write = True
         acl.__init__() # type: ignore
-        with pytest.raises(EnvironmentError):
+        with pytest.raises(OSError):
             e.permset.write = False
+
+    @require_acl_entry
+    def test_reinit_invalidates_entries_and_permsets(self):
+        acl = posix1e.ACL(text="u::rw,u:1000:r,g::r,m::r,o::-")
+        entries = list(acl)
+        permsets = [e.permset for e in entries]
+        acl.__init__(text=BASIC_ACL_TEXT) # type: ignore
+        for e in entries:
+            assert_stale_entry(e)
+        for p in permsets:
+            assert_stale_permset(p)
+        # New entries work normally.
+        assert [str(e.permset) for e in acl] == ["rw-", "r--", "---"]
+
+    @require_acl_entry
+    @require_copy_ext
+    def test_setstate_invalidates_entries(self):
+        acl = posix1e.ACL(text="u::rw,u:1000:r,g::r,m::r,o::-")
+        entries = list(acl)
+        acl.__setstate__(posix1e.ACL(text=BASIC_ACL_TEXT).__getstate__())
+        for e in entries:
+            assert_stale_entry(e)
+
+    @require_acl_entry
+    def test_reinit_restarts_iteration(self):
+        acl = posix1e.ACL(text="u::rw,u:1000:r,g::r,m::r,o::-")
+        it = iter(acl)
+        next(it)
+        next(it)
+        acl.__init__(text=BASIC_ACL_TEXT) # type: ignore
+        assert [e.tag_type for e in it] == [
+            posix1e.ACL_USER_OBJ, posix1e.ACL_GROUP_OBJ, posix1e.ACL_OTHER]
+
+    @require_acl_entry
+    def test_failed_reinit_keeps_entries(self):
+        acl = posix1e.ACL(text=BASIC_ACL_TEXT)
+        e = next(iter(acl))
+        with pytest.raises(OSError):
+            acl.__init__(text="foobar") # type: ignore
+        assert e.tag_type == posix1e.ACL_USER_OBJ
 
 
 class TestAclExtensions:
@@ -398,7 +498,7 @@ class TestAclExtensions:
         acl1 = posix1e.ACL(text=BASIC_ACL_TEXT)
         assert acl1.valid()
         with pytest.raises(TypeError):
-          acl1.applyto(object())
+          acl1.applyto(object()) # type: ignore
         with pytest.raises(TypeError):
           acl1.applyto(object(), object()) # type: ignore
 
@@ -407,9 +507,9 @@ class TestAclExtensions:
         assert acl1.valid()
         fd, fname = get_file(testdir)
         os.close(fd)
-        with pytest.raises(IOError):
+        with pytest.raises(OSError):
           acl1.applyto(fd)
-        with pytest.raises(IOError, match="no-such-file"):
+        with pytest.raises(OSError, match="no-such-file"):
           acl1.applyto(fname+".no-such-file")
 
     @require_extended_check
@@ -443,9 +543,9 @@ class TestAclExtensions:
     def test_extended_fail(self, testdir):
         fd, fname = get_file(testdir)
         os.close(fd)
-        with pytest.raises(IOError):
+        with pytest.raises(OSError):
           has_extended(fd)
-        with pytest.raises(IOError, match="no-such-file"):
+        with pytest.raises(OSError, match="no-such-file"):
           has_extended(fname+".no-such-file")
 
     @require_extended_check
@@ -472,7 +572,7 @@ class TestAclExtensions:
     def test_equiv_mode_invalid(self):
         """Test equiv_mode on invalid ACLs"""
         a = posix1e.ACL()
-        with pytest.raises(EnvironmentError):
+        with pytest.raises(OSError):
             a.equiv_mode()
 
     @require_acl_check
@@ -505,6 +605,17 @@ class TestAclExtensions:
         with pytest.raises(TypeError):
           acl1 > True # type: ignore
 
+    @require_acl_check
+    def test_rich_compare_fake_class(self):
+        """An object claiming to be an ACL compares as a non-ACL"""
+        class Fake:
+            __slots__ = ()
+            __class__ = property(lambda self: posix1e.ACL) # type: ignore
+        acl = posix1e.ACL(text=BASIC_ACL_TEXT)
+        assert isinstance(Fake(), posix1e.ACL)
+        assert not acl == Fake()
+        assert acl != Fake()
+
     @require_acl_entry
     def test_acl_iterator(self):
         acl = posix1e.ACL(text=BASIC_ACL_TEXT)
@@ -527,18 +638,9 @@ class TestAclExtensions:
     def get_nulled_state(src=None):
         """Generate a mostly-valid external serialization
 
-        Passing arbitrary state into acl_copy_int() is dangerous. That
-        C function gets a void * buffer, and then casts that to an ACL
-        structure, irrespective of buffer length; this can lead to
-        segfaults (via unallocated memory indexing). Depending on the
-        exact buffer, the same code might segfault on all
-        architectures, some architectures, all C compiler versions, or
-        some C compilers, or any combination of the above :(
-
-        To mitigate this, pass a much larger buffer size as returned
-        from the state, just nulled out - in the Linux version of the
-        library, the first byte is the structure size and is tested
-        for correct size, and a null byte will cause failure.
+        The buffer is much larger than a real state, and nulled out;
+        in the Linux version of the library, the first bytes are the
+        structure size, so a zero size causes a failure.
 
         """
         if src is None:
@@ -551,7 +653,7 @@ class TestAclExtensions:
     def test_acl_copy_int_failure(self):
         a = posix1e.ACL()
         nulled = self.get_nulled_state(a)
-        with pytest.raises(IOError):
+        with pytest.raises(OSError):
             a.__setstate__(nulled)
 
     @require_copy_ext
@@ -562,7 +664,7 @@ class TestAclExtensions:
         assert a == c
         assert a != b
         nulled = self.get_nulled_state(b)
-        with pytest.raises(IOError):
+        with pytest.raises(OSError):
             a.__setstate__(nulled)
         # Assert that 'a' didn't change in the attempt to restore
         # invalid state.
@@ -572,7 +674,7 @@ class TestAclExtensions:
     def test_acl_copy_int_args(self):
         a = posix1e.ACL()
         with pytest.raises(TypeError):
-            a.__setstate__(None)
+            a.__setstate__(None) # type: ignore
 
     @require_copy_ext
     def test_acl_init_copy_int(self):
@@ -584,8 +686,72 @@ class TestAclExtensions:
 
     @require_copy_ext
     def test_acl_init_copy_int_invalid(self):
-        with pytest.raises(IOError):
+        with pytest.raises(OSError):
             posix1e.ACL(data=self.get_nulled_state())
+
+    @staticmethod
+    def bad_states():
+        """Serialisations whose length doesn't match their header"""
+        state = posix1e.ACL(text="u::rw,u:1000:r,g::r,m::r,o::-").__getstate__()
+        # The header claims a far larger size than given.
+        huge = state_header(len(state) * 1000)
+        return [
+            b"",
+            state[:STATE_HDR_SIZE - 1],  # shorter than the header itself
+            state[:STATE_HDR_SIZE],      # header only
+            state[:len(state)//2],  # truncated entries
+            state[:-1],
+            state + b"\x00",        # trailing data
+            huge + state[STATE_HDR_SIZE:],
+        ]
+
+    @require_copy_ext
+    def test_acl_init_copy_int_bad_length(self):
+        for blob in self.bad_states():
+            with pytest.raises(OSError) as exc:
+                posix1e.ACL(data=blob)
+            assert exc.value.errno == errno.EINVAL
+
+    @staticmethod
+    def state_with_entries(n):
+        """A well-formed serialisation with n (duplicate) entries"""
+        state = posix1e.ACL(text=BASIC_ACL_TEXT).__getstate__()
+        entry_size = state_entry_size()
+        entry = state[STATE_HDR_SIZE:STATE_HDR_SIZE + entry_size]
+        return state_header(STATE_HDR_SIZE + n * entry_size) + entry * n
+
+    @require_copy_ext
+    def test_acl_copy_int_max_entries(self):
+        """Huge states are refused; libacl sorts entries on the stack"""
+        acl = posix1e.ACL(data=self.state_with_entries(8191))
+        assert len(list(acl)) == 8191
+        for n in (8192, 1200000):
+            with pytest.raises(OSError) as exc:
+                posix1e.ACL(data=self.state_with_entries(n))
+            assert exc.value.errno == errno.EINVAL
+
+    @require_copy_ext
+    def test_acl_copy_int_unaligned(self):
+        import ctypes
+        a = posix1e.ACL(text=BASIC_ACL_TEXT)
+        state = a.__getstate__()
+        raw = ctypes.create_string_buffer(len(state) + 1)
+        buf = (ctypes.c_char * len(state)).from_buffer(raw, 1)
+        ctypes.memmove(buf, state, len(state))
+        assert ctypes.addressof(buf) % STATE_HDR_SIZE != 0
+        assert posix1e.ACL(data=buf) == a
+        b = posix1e.ACL()
+        b.__setstate__(buf) # type: ignore
+        assert b == a
+
+    @require_copy_ext
+    def test_acl_setstate_bad_length(self):
+        a = posix1e.ACL(text=BASIC_ACL_TEXT)
+        for blob in self.bad_states():
+            with pytest.raises(OSError) as exc:
+                a.__setstate__(blob)
+            assert exc.value.errno == errno.EINVAL
+        assert str(a) == str(posix1e.ACL(text=BASIC_ACL_TEXT))
 
 
 class TestWrite:
@@ -599,13 +765,69 @@ class TestWrite:
     def test_delete_default_fail(self, testdir):
         """Test removing the default ACL"""
         with get_file_name(testdir) as fname:
-            with pytest.raises(IOError, match="no-such-file"):
+            with pytest.raises(OSError, match="no-such-file"):
                 posix1e.delete_default(fname+".no-such-file")
 
+    @pytest.mark.parametrize("conv", [
+        pytest.param(str, id="str"),
+        pytest.param(os.fsencode, id="bytes"),
+        pytest.param(pathlib.Path, id="path"),
+    ])
+    def test_delete_default_path_types(self, testdir, conv):
+        with get_dir(testdir) as dname:
+            posix1e.ACL(text="u::rwx,g::rx,o::-").applyto(
+                dname, posix1e.ACL_TYPE_DEFAULT)
+            posix1e.delete_default(conv(dname))
+            assert str(posix1e.ACL(filedef=dname)) == ""
+
     @NOT_PYPY
+    def test_delete_default_no_leak(self, testdir):
+        """The path buffer is freed, on success and on failure"""
+        import tracemalloc
+        with get_dir(testdir) as dname:
+            missing = dname + "/" + "x" * 1000
+            def run():
+                for _ in range(1000):
+                    posix1e.delete_default(dname)
+                    with pytest.raises(OSError):
+                        posix1e.delete_default(missing)
+            run()  # warm up caches
+            tracemalloc.start()
+            try:
+                before = tracemalloc.get_traced_memory()[0]
+                run()
+                grown = tracemalloc.get_traced_memory()[0] - before
+            finally:
+                tracemalloc.stop()
+            # The leak was over 1000 bytes per call.
+            assert grown < 100000
+
     def test_delete_default_wrong_arg(self):
         with pytest.raises(TypeError):
           posix1e.delete_default(object()) # type: ignore
+
+    @pytest.mark.parametrize("as_object", [False, True],
+                             ids=["fd", "file-object"])
+    def test_applyto_fd_default_rejected(self, testdir, as_object):
+        """A descriptor can't take a default ACL; don't set the access one"""
+        acl = posix1e.ACL(text="u::rwx,u:1000:rwx,g::rx,m::rwx,o::-")
+        with get_dir(testdir) as dname:
+            before = str(posix1e.ACL(file=dname))
+            fd = os.open(dname, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                class FileLike:
+                    def fileno(self):
+                        return fd
+                target = FileLike() if as_object else fd
+                with pytest.raises(ValueError, match="ACL_TYPE_ACCESS"):
+                    acl.applyto(target, posix1e.ACL_TYPE_DEFAULT)
+                assert str(posix1e.ACL(file=dname)) == before
+                # Explicitly asking for the access ACL works.
+                acl.applyto(target, posix1e.ACL_TYPE_ACCESS)
+            finally:
+                os.close(fd)
+            assert before != str(posix1e.ACL(file=dname))
+            assert str(posix1e.ACL(filedef=dname)) == ""
 
     def test_reapply(self, testdir):
         """Test re-applying an ACL"""
@@ -633,10 +855,10 @@ class TestModification:
         acl = posix1e.ACL()
         e = acl.append()
         e.tag_type = posix1e.ACL_OTHER
-        ignore_ioerror(errno.EINVAL, acl.calc_mask)
+        ignore_oserror(errno.EINVAL, acl.calc_mask)
         str_format = str(e)
         e2 = acl.append(e)
-        ignore_ioerror(errno.EINVAL, acl.calc_mask)
+        ignore_oserror(errno.EINVAL, acl.calc_mask)
         assert not acl.valid()
 
     def test_wrong_append(self):
@@ -645,21 +867,29 @@ class TestModification:
         with pytest.raises(TypeError):
           acl.append(object()) # type: ignore
 
-    @pytest.mark.xfail(reason="Behaviour not conform to specification")
+    def test_append_stale_source_keeps_acl(self):
+        src = posix1e.ACL(text="u::rw,u:1000:r,g::r,m::r,o::-")
+        e = [x for x in src if x.tag_type == posix1e.ACL_USER][0]
+        src.delete_entry(e)
+        dst = posix1e.ACL(text=BASIC_ACL_TEXT)
+        assert_stale(lambda: dst.append(e))
+        assert dst.valid()
+        assert str(dst) == str(posix1e.ACL(text=BASIC_ACL_TEXT))
+
     def test_append_invalid_source(self):
         a = posix1e.ACL()
         b = posix1e.ACL()
         f = b.append()
         b.delete_entry(f)
-        with pytest.raises(EnvironmentError):
+        with pytest.raises(OSError):
             f.permset.write = True
-        with pytest.raises(EnvironmentError):
+        with pytest.raises(OSError):
             e = a.append(f)
 
     def test_entry_creation(self):
         acl = posix1e.ACL()
         e = posix1e.Entry(acl)
-        ignore_ioerror(errno.EINVAL, acl.calc_mask)
+        ignore_oserror(errno.EINVAL, acl.calc_mask)
         str_format = str(e)
 
     def test_entry_failed_creation(self):
@@ -689,9 +919,9 @@ class TestModification:
         acl = posix1e.ACL()
         e = acl.append()
         e.tag_type = posix1e.ACL_OTHER
-        ignore_ioerror(errno.EINVAL, acl.calc_mask)
+        ignore_oserror(errno.EINVAL, acl.calc_mask)
         acl.delete_entry(e)
-        ignore_ioerror(errno.EINVAL, acl.calc_mask)
+        ignore_oserror(errno.EINVAL, acl.calc_mask)
 
     def test_double_delete(self):
         """Test delete Entry from the ACL"""
@@ -702,11 +932,44 @@ class TestModification:
         acl = posix1e.ACL()
         e = acl.append()
         e.tag_type = posix1e.ACL_OTHER
-        ignore_ioerror(errno.EINVAL, acl.calc_mask)
+        ignore_oserror(errno.EINVAL, acl.calc_mask)
         acl.delete_entry(e)
-        ignore_ioerror(errno.EINVAL, acl.calc_mask)
-        with pytest.raises(EnvironmentError):
+        ignore_oserror(errno.EINVAL, acl.calc_mask)
+        with pytest.raises(OSError):
           acl.delete_entry(e)
+
+    def test_deleted_entry_is_stale(self):
+        acl = posix1e.ACL(text="u::rw,u:1000:r,g::r,m::r,o::-")
+        e = [x for x in acl if x.tag_type == posix1e.ACL_USER][0]
+        p = e.permset
+        acl.delete_entry(e)
+        assert_stale_entry(e)
+        assert_stale_permset(p)
+        assert_stale(lambda: acl.delete_entry(e))
+
+    @require_stable_entries
+    def test_delete_invalidates_all_wrappers(self):
+        """Two Entry objects for the same entry both go stale"""
+        acl = posix1e.ACL(text="u::rw,u:1000:r,g::r,m::r,o::-")
+        first = list(acl)
+        second = list(acl)
+        acl.delete_entry(first[1])
+        assert_stale_entry(second[1])
+        # The other entries are untouched.
+        for e in first[:1] + first[2:] + second[:1] + second[2:]:
+            assert e.tag_type in ALL_TAG_VALUES
+
+    @require_stable_entries
+    def test_delete_while_holding_entries(self):
+        """Deleting some entries keeps the remaining ones usable"""
+        acl = posix1e.ACL(text="u::rw,u:1000:r,u:1001:r,g::r,m::r,o::-")
+        for e in list(acl):
+            if e.tag_type == posix1e.ACL_USER:
+                acl.delete_entry(e)
+        assert acl.valid()
+        assert [e.tag_type for e in acl] == [
+            posix1e.ACL_USER_OBJ, posix1e.ACL_GROUP_OBJ,
+            posix1e.ACL_MASK, posix1e.ACL_OTHER]
 
     def test_delete_unowned(self):
         """Test delete Entry from the ACL"""
@@ -716,18 +979,6 @@ class TestModification:
         e.tag_type = posix1e.ACL_OTHER
         with pytest.raises(ValueError, match="un-owned entry"):
             b.delete_entry(e)
-
-    # This currently fails as this deletion seems to be accepted :/
-    @pytest.mark.xfail(reason="Entry deletion is unreliable")
-    def testDeleteInvalidEntry(self):
-        """Test delete foreign Entry from the ACL"""
-        acl1 = posix1e.ACL()
-        acl2 = posix1e.ACL()
-        e = acl1.append()
-        e.tag_type = posix1e.ACL_OTHER
-        ignore_ioerror(errno.EINVAL, acl1.calc_mask)
-        with pytest.raises(EnvironmentError):
-          acl2.delete_entry(e)
 
     def test_delete_invalid_object(self):
         """Test delete a non-Entry from the ACL"""
@@ -780,13 +1031,13 @@ class TestModification:
             e2.tag_type = tag_type
             e2.qualifier = 0
             e2.permset.clear()
-            ignore_ioerror(errno.EINVAL, acl.calc_mask)
+            ignore_oserror(errno.EINVAL, acl.calc_mask)
             assert not acl.valid(), ("ACL should not validate when"
                                      " containing two duplicate entries")
             acl.delete_entry(e1)
             # FreeBSD trips over itself here and can't delete the
             # entry, even though it still exists.
-            ignore_ioerror(errno.EINVAL, acl.delete_entry, e2)
+            ignore_oserror(errno.EINVAL, acl.delete_entry, e2)
 
     def test_copy(self):
         acl = ACL()
@@ -829,6 +1080,17 @@ class TestModification:
         e2.permset = p1
         assert e2.permset.write
         assert e2.tag_type == ACL_GROUP
+
+    def test_set_permset_fake_class(self):
+        """An object claiming to be a Permset is still rejected"""
+        class Fake:
+            __slots__ = ()
+            __class__ = property(lambda self: posix1e.Permset) # type: ignore
+        acl = posix1e.ACL(text=BASIC_ACL_TEXT)
+        e = next(iter(acl))
+        assert isinstance(Fake(), posix1e.Permset)
+        with pytest.raises(TypeError):
+            e.permset = Fake() # type: ignore
 
     def test_set_permset_wrong_arg(self):
         acl = ACL()
@@ -923,6 +1185,37 @@ class TestModification:
         assert getter()
         ps.clear()
         assert not getter()
+
+    @pytest.mark.parametrize("value", [1 << 32, 1 << 64, 1 << 100, -1])
+    def test_permset_set_big_int(self, value):
+        """Any non-zero int sets the permission, without overflow"""
+        e = next(iter(posix1e.ACL(text="u::-,g::-,o::-")))
+        p = e.permset
+        p.read = value # type: ignore
+        assert p.read
+        p.read = False
+        assert not p.read
+
+    @require_copy_ext
+    def test_permset_getters_report_errors(self):
+        """A libacl error isn't reported as a granted permission"""
+        # One entry whose permset magic is zero, which libacl refuses.
+        entry_size = state_entry_size()
+        blob = state_header(STATE_HDR_SIZE + entry_size) + b"\x00" * entry_size
+        p = next(iter(posix1e.ACL(data=blob))).permset
+        for fn in (lambda: str(p), lambda: p.read, lambda: p.write,
+                   lambda: p.execute, lambda: p.test(posix1e.ACL_READ)):
+            with pytest.raises(OSError) as exc:
+                fn()
+            assert exc.value.errno == errno.EINVAL
+
+    @pytest.mark.parametrize("attr", ["read", "write", "execute"])
+    def test_permset_delete_attr(self, attr):
+        e = next(iter(posix1e.ACL(text=BASIC_ACL_TEXT)))
+        p = e.permset
+        with pytest.raises(TypeError, match="deletion is not supported"):
+            delattr(p, attr)
+        assert str(p) == "rw-"
 
     def test_permset_invalid_type(self):
         acl = posix1e.ACL()
@@ -1022,6 +1315,19 @@ class TestModification:
         assert e.tag_type == dst_tag
         assert str(e)
 
+    @pytest.mark.parametrize("value", [
+        1 << 100,
+        (1 << 32) | posix1e.ACL_OTHER,
+        -(1 << 32) | posix1e.ACL_OTHER,
+    ], ids=["huge", "wraps-to-other", "negative-wraps"])
+    def test_tag_out_of_range(self, value):
+        """Out-of-range tags fail, rather than wrap to a valid one"""
+        acl = posix1e.ACL(text=BASIC_ACL_TEXT)
+        e = next(iter(acl))
+        with pytest.raises((OSError, OverflowError)):
+            e.tag_type = value
+        assert e.tag_type == posix1e.ACL_USER_OBJ
+
     def test_invalid_tags(self):
         """Tests tag type incorrect set/get"""
         acl = posix1e.ACL()
@@ -1038,7 +1344,7 @@ class TestModification:
         e = acl.append()
         e.tag_type = posix1e.ACL_USER_OBJ
         tag = max(ALL_TAG_VALUES) + 1
-        with pytest.raises(EnvironmentError):
+        with pytest.raises(OSError):
           e.tag_type = tag
         # Check tag is still valid.
         assert e.tag_type == posix1e.ACL_USER_OBJ
