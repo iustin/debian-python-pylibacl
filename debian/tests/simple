@@ -1,6 +1,8 @@
 #!/bin/sh
+set -eu
 
-# Change directory to ensure built version is not used.
-
+# Change directory to ensure the source tree is not used.
 cd "$AUTOPKGTEST_TMP"
-python3 -c 'import posix1e; print(posix1e)'
+for py in $(py3versions -s); do
+    "$py" -c 'import posix1e; print(posix1e); assert posix1e.ACL(text="u::rw,g::r,o::-").valid()'
+done

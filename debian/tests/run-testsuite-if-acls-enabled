@@ -1,21 +1,26 @@
 #!/bin/sh
+set -eu
 
 TESTFILE="$AUTOPKGTEST_TMP/foo"
-
 touch "$TESTFILE"
 
-if setfacl -m u:root:r "$TESTFILE"; then
-  echo "Temporary directory '$AUTOPKGTEST_TMP' has ACLs enabled, running tests"
-  export TEST_DIR="$AUTOPKGTEST_TMP"
-  echo "* testing Python 3"
-  # Change to temp directory to ensure any built version of the
-  # library is not used.
-  cp tests/test_acls.py "$AUTOPKGTEST_TMP"
-  cd "$AUTOPKGTEST_TMP"
-  # Show the used library path.
-  python3 -c 'import posix1e; print(posix1e)'
-  python3 -m pytest test_acls.py
-else
-  echo "Temporary directory '$AUTOPKGTEST_TMP' doesn't have extended attributes enabled"
-  echo "Skipping the tests :("
+if ! setfacl -m u:root:r "$TESTFILE" 2>/dev/null; then
+    echo "Temporary directory '$AUTOPKGTEST_TMP' does not have POSIX ACLs enabled; skipping."
+    exit 77
 fi
+
+echo "Temporary directory '$AUTOPKGTEST_TMP' has ACLs enabled, running tests"
+export TEST_DIR="$AUTOPKGTEST_TMP"
+export TMPDIR="$AUTOPKGTEST_TMP"
+
+# Copy tests out and cd away so the installed package is tested.
+cp tests/test_acls.py README.md "$AUTOPKGTEST_TMP"
+cd "$AUTOPKGTEST_TMP"
+
+for py in $(py3versions -s); do
+    echo "* testing $py"
+    "$py" -c 'import posix1e; print(posix1e)'
+    "$py" -m pytest test_acls.py
+    "$py" -m doctest README.md
+    "$py" -c 'import doctest, sys, posix1e; sys.exit(doctest.testmod(m=posix1e).failed)'
+done

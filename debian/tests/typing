@@ -1,0 +1,12 @@
+#!/bin/sh
+set -eu
+
+# Copy test file out and cd away so the installed package and stubs are tested.
+cp tests/typing_check.py "$AUTOPKGTEST_TMP"
+cd "$AUTOPKGTEST_TMP"
+
+for py in $(py3versions -s); do
+    echo "* checking type stubs with $py"
+    "$py" -m mypy.stubtest posix1e
+    "$py" -m mypy --cache-dir=/dev/null --strict --warn-unused-ignores typing_check.py
+done

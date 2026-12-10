@@ -1,3 +1,9 @@
-Tests: simple run-testsuite-if-acls-enabled
-Depends: @, acl, python3-pytest
-Restrictions: allow-stderr
+Tests: simple
+Depends: python3-pylibacl, python3-all
+
+Tests: run-testsuite-if-acls-enabled
+Depends: python3-pylibacl, acl, python3-all, python3-pytest
+Restrictions: skippable
+
+Tests: typing
+Depends: python3-pylibacl, python3-all, python3-mypy
