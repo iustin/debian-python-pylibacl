@@ -22,16 +22,20 @@ elif u_sysname == "FreeBSD":
     if int(u_release.split(".", 1)[0]) >= 7:
         macros.append(("HAVE_LEVEL2", None))
 elif u_sysname == "Darwin":
-    libs.append("pthread")
+    # macOS has its own ACL model (NFSv4-style extended ACLs, a single
+    # ACL_TYPE_EXTENDED type, no ACL_READ/ACL_WRITE), which this module
+    # doesn't implement; fail clearly instead of with a compiler error.
+    raise ValueError("macOS is not supported: it implements NFSv4-style"
+                     " extended ACLs, not POSIX.1e ACLs")
 else:
     raise ValueError("I don't know your system '%s'."
                      " Please contact the author" % u_sysname)
 
 long_desc = """This is a C extension module for Python which
 implements POSIX ACLs manipulation. It is a wrapper on top
-of the systems's acl C library - see acl(5)."""
+of the system's acl C library - see acl(5)."""
 
-version = "0.7.3"
+version = "0.8.0"
 
 setup(name="pylibacl",
       version=version,
@@ -40,30 +44,36 @@ setup(name="pylibacl",
       author="Iustin Pop",
       author_email="iustin@k1024.org",
       url="https://pylibacl.k1024.org/",
-      license="LGPL",
+      license_expression="LGPL-2.1-or-later",
       ext_modules=[Extension("posix1e", ["acl.c"],
                              libraries=libs,
                              define_macros=macros,
                              )],
-      python_requires = ">=3.7",
-      # Note: doesn't work since it's not a package. Sigh.
-      package_data = {
-          '': ['py.typed', 'posix1e.pyi'],
-      },
-      zip_safe=False,
+      # The module itself is a single C extension, so its type stubs
+      # are shipped as a separate stub-only package (PEP 561).
+      packages=["posix1e-stubs"],
+      package_data={"posix1e-stubs": ["__init__.pyi"]},
+      python_requires = ">=3.9",
       project_urls={
         "Bug Tracker": "https://github.com/iustin/pylibacl/issues",
       },
       classifiers = [
         "Development Status :: 5 - Production/Stable",
         "Intended Audience :: Developers",
-        "License :: OSI Approved :: GNU Lesser General Public License v2 or later (LGPLv2+)",
         "Programming Language :: Python :: 3 :: Only",
+        "Programming Language :: Python :: 3.9",
+        "Programming Language :: Python :: 3.10",
+        "Programming Language :: Python :: 3.11",
+        "Programming Language :: Python :: 3.12",
+        "Programming Language :: Python :: 3.13",
+        "Programming Language :: Python :: 3.14",
+        "Programming Language :: Python :: 3.15",
         "Programming Language :: Python :: Implementation :: CPython",
         "Programming Language :: Python :: Implementation :: PyPy",
         "Operating System :: POSIX :: BSD :: FreeBSD",
         "Operating System :: POSIX :: Linux",
         "Topic :: Software Development :: Libraries :: Python Modules",
         "Topic :: System :: Filesystems",
+        "Typing :: Typed",
       ]
       )

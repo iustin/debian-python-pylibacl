@@ -1,16 +1,19 @@
 PYTHON        = python3
 SPHINXOPTS    = -W
 SPHINXBUILD   = $(PYTHON) -m sphinx
+MYPY          = $(PYTHON) -m mypy
+STUBTEST      = $(PYTHON) -m mypy.stubtest
 DOCDIR        = doc
 DOCHTML       = $(DOCDIR)/html
 DOCTREES      = $(DOCDIR)/doctrees
 ALLSPHINXOPTS = -d $(DOCTREES) $(SPHINXOPTS) $(DOCDIR)
-VERSION       = 0.7.3
+VERSION       = 0.8.0
 FULLVER       = pylibacl-$(VERSION)
 DISTFILE      = $(FULLVER).tar.gz
 
 MODNAME = posix1e.so
-DOCFILES = doc/index.rst doc/module.rst doc/news.md doc/readme.md doc/conf.py
+DOCFILES = doc/index.rst doc/module.rst doc/implementation.rst doc/news.md \
+	doc/readme.md doc/contributing.md doc/security.md doc/conf.py
 
 all: doc test
 
@@ -24,19 +27,19 @@ $(DOCHTML)/index.html: $(MODNAME) $(DOCFILES) acl.c
 doc: $(DOCHTML)/index.html
 
 dist:
-	fakeroot $(PYTHON) ./setup.py sdist
+	fakeroot $(PYTHON) -m build --sdist --no-isolation
 
 distcheck: dist
 	set -e; \
 	TDIR=$$(mktemp -d) && \
 	trap "rm -rf $$TDIR" EXIT; \
 	tar xzf dist/$(DISTFILE) -C $$TDIR && \
-	(cd $$TDIR/$(FULLVER) && make doc && make test && make dist) && \
+	(cd $$TDIR/$(FULLVER) && $(MAKE) doc && $(MAKE) fast-test module-doctests typing-test && $(MAKE) test && $(MAKE) dist) && \
 	echo "All good, you can upload $(DISTFILE)!"
 
 test:
 	@set -e; \
-	for ver in 3.7 3.8 3.9 3.10 3.11 3.12; do \
+	for ver in 3.9 3.10 3.11 3.12 3.13 3.14 3.15; do \
 	  for flavour in "" "-dbg"; do \
 	    if type python$$ver$$flavour >/dev/null; then \
 	      echo Testing with python$$ver$$flavour; \
@@ -54,8 +57,18 @@ test:
 	done
 
 fast-test:
-	python3 setup.py build_ext -i
-	python3 -m pytest tests
+	$(PYTHON) setup.py build_ext -i
+	$(PYTHON) -m pytest tests
+	$(PYTHON) -m doctest README.md
+
+module-doctests: $(MODNAME)
+	$(PYTHON) -c 'import doctest, sys, posix1e; sys.exit(doctest.testmod(m=posix1e).failed)'
+
+typing-test: $(MODNAME)
+	$(PYTHON) -c 'import ast; ast.parse(open("posix1e-stubs/__init__.pyi").read(), feature_version=(3, 9))'
+	PYTHONPATH=. $(STUBTEST) posix1e
+	PYTHONPATH=. $(MYPY) --cache-dir=/dev/null --strict --warn-unused-ignores --python-version 3.10 tests/typing_check.py
+	PYTHONPATH=. $(MYPY) --cache-dir=/dev/null --strict --warn-unused-ignores tests/typing_check.py
 
 ci:
 	while inotifywait -e CLOSE_WRITE tests/test_*.py; do \
@@ -72,9 +85,9 @@ clean:
 	rm -rf $(DOCHTML) $(DOCTREES)
 	rm -f $(MODNAME)
 	rm -f *.so
-	rm -rf build
+	rm -rf build pylibacl.egg-info
 
 types:
-	MYPYPATH=. mypy --check-untyped-defs --warn-incomplete-stub tests/test_acls.py
+	PYTHONPATH=. $(MYPY) --check-untyped-defs --warn-incomplete-stub tests/test_acls.py
 
-.PHONY: doc test clean dist coverage ci types
+.PHONY: doc test fast-test module-doctests typing-test clean dist distcheck coverage ci types

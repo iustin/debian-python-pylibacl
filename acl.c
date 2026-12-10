@@ -23,6 +23,8 @@
 #define PY_SSIZE_T_CLEAN
 #include <Python.h>
 
+#include <assert.h>
+
 #include <sys/types.h>
 #include <sys/acl.h>
 
@@ -62,6 +64,7 @@ static PyObject* ACL_valid(PyObject* obj, PyObject* args);
 #ifdef HAVE_ACL_COPY_EXT
 static PyObject* ACL_get_state(PyObject *obj, PyObject* args);
 static PyObject* ACL_set_state(PyObject *obj, PyObject* args);
+static acl_t checked_copy_int(const void *buf, Py_ssize_t bufsize);
 #endif
 
 #ifdef HAVE_LEVEL2
@@ -77,27 +80,129 @@ static acl_perm_t holder_ACL_EXECUTE = ACL_EXECUTE;
 static acl_perm_t holder_ACL_READ = ACL_READ;
 static acl_perm_t holder_ACL_WRITE = ACL_WRITE;
 
+#ifdef HAVE_LEVEL2
+struct Entry_Object;
+#endif
+
 typedef struct {
     PyObject_HEAD
     acl_t acl;
 #ifdef HAVE_LEVEL2
     int entry_id;
+    /* All live Entry objects of this ACL, so that their handles can be
+       invalidated when libacl frees the underlying entries. */
+    struct Entry_Object *entries;
 #endif
 } ACL_Object;
 
 #ifdef HAVE_LEVEL2
 
-typedef struct {
+typedef struct Entry_Object {
     PyObject_HEAD
     PyObject *parent_acl; /* The parent acl, so it won't run out on us */
+    /* The libacl entry; NULL once the entry has been deleted or its
+       ACL has been re-initialised, as libacl has then freed it. */
     acl_entry_t entry;
+    /* Links in the parent's list of live entries */
+    struct Entry_Object *prev, *next;
 } Entry_Object;
 
+/* A Permset holds no libacl handle of its own: it gets the permset
+   from its parent entry on each use, so it can't outlive the entry. */
 typedef struct {
     PyObject_HEAD
     PyObject *parent_entry; /* The parent entry, so it won't run out on us */
-    acl_permset_t permset;
 } Permset_Object;
+
+/* Adds an entry to its parent's list of live entries */
+static void entry_link(ACL_Object *acl, Entry_Object *e) {
+    assert(e->prev == NULL && e->next == NULL && acl->entries != e);
+    e->next = acl->entries;
+    if (acl->entries != NULL)
+        acl->entries->prev = e;
+    acl->entries = e;
+}
+
+/* Removes an entry from its parent's list of live entries */
+static void entry_unlink(Entry_Object *e) {
+    ACL_Object *acl = (ACL_Object*)e->parent_acl;
+
+    assert(e->prev == NULL || e->prev->next == e);
+    assert(e->next == NULL || e->next->prev == e);
+    if (e->prev != NULL)
+        e->prev->next = e->next;
+    else if (acl != NULL && acl->entries == e)
+        acl->entries = e->next;
+    if (e->next != NULL)
+        e->next->prev = e->prev;
+    e->prev = e->next = NULL;
+}
+
+/* Marks entries as invalid after libacl freed them: all of them if
+   which is NULL, otherwise the ones wrapping that libacl entry. They
+   are also unlinked, as they can never become valid again. */
+static void invalidate_entries(ACL_Object *acl, acl_entry_t which) {
+    Entry_Object *e, *next;
+
+    for (e = acl->entries; e != NULL; e = next) {
+        next = e->next;
+        if (which == NULL || e->entry == which) {
+            e->entry = NULL;
+            entry_unlink(e);
+        }
+    }
+    assert(which != NULL || acl->entries == NULL);
+}
+
+static void set_invalid_entry_error(void) {
+    PyObject *args = Py_BuildValue("(is)", EINVAL,
+                                   "ACL entry is no longer valid: it was"
+                                   " deleted, or its ACL was re-initialised");
+    if (args != NULL) {
+        PyErr_SetObject(PyExc_OSError, args);
+        Py_DECREF(args);
+    }
+}
+
+/* Deletes an entry from the ACL, and invalidates the Entry objects
+   that no longer refer to the entry they did. Returns -1 with errno
+   set on failure. */
+static int delete_and_invalidate(ACL_Object *acl, acl_entry_t entry) {
+    if(acl_delete_entry(acl->acl, entry) == -1)
+        return -1;
+#ifdef HAVE_LINUX
+    /* libacl keeps entries in a linked list and frees only the deleted
+       one; the others stay where they are. */
+    invalidate_entries(acl, entry);
+#else
+    /* Other implementations, such as FreeBSD's, keep entries in an
+       array and shift the following ones down, so other handles may
+       now point to a different entry, or past the end. */
+    invalidate_entries(acl, NULL);
+#endif
+    return 0;
+}
+
+/* The only ways to get at the libacl handles of Entry and Permset
+   objects. They raise OSError (EINVAL) if the entry no longer exists,
+   returning NULL and -1 respectively. */
+static acl_entry_t get_entry_handle(Entry_Object *e) {
+    if (e->entry == NULL)
+        set_invalid_entry_error();
+    return e->entry;
+}
+
+static int get_permset_handle(Permset_Object *p, acl_permset_t *out) {
+    acl_entry_t entry = get_entry_handle((Entry_Object*)p->parent_entry);
+
+    if (entry == NULL)
+        return -1;
+    if (acl_get_permset(entry, out) == -1) {
+        PyErr_SetFromErrno(PyExc_OSError);  /* LCOV_EXCL_LINE */
+        return -1;                          /* LCOV_EXCL_LINE */
+    }
+    return 0;
+}
 
 #endif
 
@@ -117,7 +222,7 @@ static PyObject* ACL_new(PyTypeObject* type, PyObject* args,
     acl->acl = acl_init(0);
     if (acl->acl == NULL) {
         /* LCOV_EXCL_START */
-        PyErr_SetFromErrno(PyExc_IOError);
+        PyErr_SetFromErrno(PyExc_OSError);
         Py_DECREF(newacl);
         return NULL;
         /* LCOV_EXCL_STOP */
@@ -188,7 +293,7 @@ static int ACL_init(PyObject* obj, PyObject* args, PyObject *keywds) {
         // Set custom exception on this failure path which includes
         // the filename.
         if (new == NULL) {
-          PyErr_SetFromErrnoWithFilename(PyExc_IOError, path);
+          PyErr_SetFromErrnoWithFilename(PyExc_OSError, path);
           set_err = 1;
         }
         Py_DECREF(file);
@@ -198,6 +303,9 @@ static int ACL_init(PyObject* obj, PyObject* args, PyObject *keywds) {
         int fdval;
         if ((fdval = PyObject_AsFileDescriptor(fd)) != -1) {
             new = acl_get_fd(fdval);
+        } else {
+            /* PyObject_AsFileDescriptor has set the exception */
+            set_err = 1;
         }
     } else if(thesrc != NULL)
         new = acl_dup(thesrc->acl);
@@ -207,7 +315,7 @@ static int ACL_init(PyObject* obj, PyObject* args, PyObject *keywds) {
         // Set custom exception on this failure path which includes
         // the filename.
         if (new == NULL) {
-          PyErr_SetFromErrnoWithFilename(PyExc_IOError, path);
+          PyErr_SetFromErrnoWithFilename(PyExc_OSError, path);
           set_err = 1;
         }
         Py_DECREF(filedef);
@@ -218,7 +326,8 @@ static int ACL_init(PyObject* obj, PyObject* args, PyObject *keywds) {
 #endif
 #ifdef HAVE_ACL_COPY_EXT
     else if(buf != NULL) {
-      new = acl_copy_int(buf);
+      new = checked_copy_int(buf, bufsize);
+      set_err = 1;
     }
 #endif
     else
@@ -226,17 +335,25 @@ static int ACL_init(PyObject* obj, PyObject* args, PyObject *keywds) {
 
     if(new == NULL) {
         if (!set_err) {
-            PyErr_SetFromErrno(PyExc_IOError);
+            PyErr_SetFromErrno(PyExc_OSError);
         }
         return -1;
     }
 
     /* Free the old acl_t without checking for error, we don't
      * care right now */
-    if(self->acl != NULL)
+    if(self->acl != NULL) {
+#ifdef HAVE_LEVEL2
+        invalidate_entries(self, NULL);
+#endif
         acl_free(self->acl);
+    }
 
     self->acl = new;
+#ifdef HAVE_LEVEL2
+    /* A new ACL; restart any iteration from its first entry */
+    self->entry_id = ACL_FIRST_ENTRY;
+#endif
 
     return 0;
 }
@@ -246,6 +363,10 @@ static void ACL_dealloc(PyObject* obj) {
     ACL_Object *self = (ACL_Object*) obj;
     PyObject *err_type, *err_value, *err_traceback;
 
+#ifdef HAVE_LEVEL2
+    /* Every live Entry holds a reference to its ACL */
+    assert(self->entries == NULL);
+#endif
     PyErr_Fetch(&err_type, &err_value, &err_traceback);
     if(self->acl != NULL && acl_free(self->acl) != 0)
         PyErr_WriteUnraisable(obj);  /* LCOV_EXCL_LINE */
@@ -262,14 +383,14 @@ static PyObject* ACL_str(PyObject *obj) {
     text = acl_to_text(self->acl, NULL);
     if(text == NULL) {
         /* LCOV_EXCL_START */
-        return PyErr_SetFromErrno(PyExc_IOError);
+        return PyErr_SetFromErrno(PyExc_OSError);
         /* LCOV_EXCL_STOP */
     }
     ret = PyUnicode_FromString(text);
     if(acl_free(text) != 0) {
         /* LCOV_EXCL_START */
         Py_XDECREF(ret);
-        return PyErr_SetFromErrno(PyExc_IOError);
+        return PyErr_SetFromErrno(PyExc_OSError);
         /* LCOV_EXCL_STOP */
     }
     return ret;
@@ -277,16 +398,16 @@ static PyObject* ACL_str(PyObject *obj) {
 
 #ifdef HAVE_LINUX
 static char __to_any_text_doc__[] =
-  "to_any_text([prefix='', separator='n', options=0])\n"
+  "to_any_text([prefix='', separator=b'\\n', options=0])\n"
   "Convert the ACL to a custom text format.\n"
   "\n"
   "This method encapsulates the ``acl_to_any_text()`` function.\n"
   "It allows a customized text format to be generated for the ACL. See\n"
   ":manpage:`acl_to_any_text(3)` for more details.\n"
   "\n"
-  ":param string prefix: if given, this string will be pre-pended to\n"
+  ":param str prefix: if given, this string will be pre-pended to\n"
   "   all lines\n"
-  ":param string separator: a single character (defaults to '\\n'); this will"
+  ":param bytes separator: a single byte (defaults to ``b'\\n'``); this will"
     " be used to separate the entries in the ACL\n"
   ":param options: a bitwise combination of:\n\n"
   "    - :py:data:`TEXT_ABBREVIATE`: use 'u' instead of 'user', 'g' \n"
@@ -300,7 +421,7 @@ static char __to_any_text_doc__[] =
   "    - :py:data:`TEXT_SMART_INDENT`: Used in combination with the\n"
   "      _EFFECTIVE options, this will ensure that comments are aligned\n"
   "      to the fourth tab position (assuming one tab equals eight spaces)\n"
-  ":rtype: string\n"
+  ":rtype: bytes\n"
   ;
 
 /* Converts the acl to a custom text format */
@@ -320,13 +441,13 @@ static PyObject* ACL_to_any_text(PyObject *obj, PyObject *args,
 
     text = acl_to_any_text(self->acl, arg_prefix, arg_separator, arg_options);
     if(text == NULL) {
-        return PyErr_SetFromErrno(PyExc_IOError);  /* LCOV_EXCL_LINE */
+        return PyErr_SetFromErrno(PyExc_OSError);  /* LCOV_EXCL_LINE */
     }
     ret = PyBytes_FromString(text);
     if(acl_free(text) != 0) {
         /* LCOV_EXCL_START */
         Py_XDECREF(ret);
-        return PyErr_SetFromErrno(PyExc_IOError);
+        return PyErr_SetFromErrno(PyExc_OSError);
         /* LCOV_EXCL_STOP */
     }
     return ret;
@@ -335,7 +456,7 @@ static PyObject* ACL_to_any_text(PyObject *obj, PyObject *args,
 static char __check_doc__[] =
     "Check the ACL validity.\n"
     "\n"
-    "This is a non-portable, Linux specific extension that allow more\n"
+    "This is a non-portable, Linux specific extension that allows more\n"
     "information to be retrieved in case an ACL is not valid than via the\n"
     ":py:func:`valid` method.\n"
     "\n"
@@ -362,7 +483,7 @@ static PyObject* ACL_check(PyObject* obj, PyObject* args) {
     int eindex;
 
     if((result = acl_check(self->acl, &eindex)) == -1)
-        return PyErr_SetFromErrno(PyExc_IOError);  /* LCOV_EXCL_LINE */
+        return PyErr_SetFromErrno(PyExc_OSError);  /* LCOV_EXCL_LINE */
     if(result == 0) {
         Py_RETURN_FALSE;
     }
@@ -375,7 +496,7 @@ static PyObject* ACL_richcompare(PyObject* o1, PyObject* o2, int op) {
     int n;
     PyObject *ret;
 
-    if(!PyObject_IsInstance(o2, (PyObject*)&ACL_Type)) {
+    if(!PyObject_TypeCheck(o2, &ACL_Type)) {
         if(op == Py_EQ)
             Py_RETURN_FALSE;
         if(op == Py_NE)
@@ -387,7 +508,7 @@ static PyObject* ACL_richcompare(PyObject* o1, PyObject* o2, int op) {
     acl1 = (ACL_Object*)o1;
     acl2 = (ACL_Object*)o2;
     if((n=acl_cmp(acl1->acl, acl2->acl))==-1)
-        return PyErr_SetFromErrno(PyExc_IOError);  /* LCOV_EXCL_LINE */
+        return PyErr_SetFromErrno(PyExc_OSError);  /* LCOV_EXCL_LINE */
     switch(op) {
     case Py_EQ:
         ret = n == 0 ? Py_True : Py_False;
@@ -406,12 +527,15 @@ static PyObject* ACL_richcompare(PyObject* o1, PyObject* o2, int op) {
 static char __equiv_mode_doc__[] =
     "Return the octal mode the ACL is equivalent to.\n"
     "\n"
-    "This is a non-portable, Linux specific extension that checks\n"
-    "if the ACL is a basic ACL and returns the corresponding mode.\n"
+    "This is a non-portable, Linux specific extension wrapping\n"
+    ":manpage:`acl_equiv_mode(3)`. For a basic ACL, it returns the\n"
+    "equivalent file mode permission bits. For an extended ACL, it\n"
+    "returns the permission bits corresponding to the\n"
+    ":py:data:`ACL_USER_OBJ`, :py:data:`ACL_MASK`, and\n"
+    ":py:data:`ACL_OTHER` entries (it does not raise an error).\n"
     "\n"
-    ":rtype: integer\n"
-    ":raise IOError: An IOerror exception will be raised if the ACL is\n"
-    "    an extended ACL.\n"
+    ":rtype: int\n"
+    ":raises OSError: if ``acl_equiv_mode()`` fails\n"
     ;
 
 /* The acl_equiv_mode method */
@@ -420,7 +544,7 @@ static PyObject* ACL_equiv_mode(PyObject* obj, PyObject* args) {
     mode_t mode;
 
     if(acl_equiv_mode(self->acl, &mode) == -1)
-        return PyErr_SetFromErrno(PyExc_IOError);  /* LCOV_EXCL_LINE */
+        return PyErr_SetFromErrno(PyExc_OSError);  /* LCOV_EXCL_LINE */
     return PyLong_FromLong(mode);
 }
 #endif
@@ -433,7 +557,11 @@ static char __applyto_doc__[] =
     ":param item: either a filename or a file-like object or an integer;\n"
     "    this represents the filesystem object on which to act\n"
     ":param flag: optional flag representing the type of ACL to set, either\n"
-    "    :py:data:`ACL_TYPE_ACCESS` (default) or :py:data:`ACL_TYPE_DEFAULT`\n"
+    "    :py:data:`ACL_TYPE_ACCESS` (default) or :py:data:`ACL_TYPE_DEFAULT`;\n"
+    "    a file descriptor or file-like object only supports the former,\n"
+    "    so the default ACL can only be set via a path\n"
+    ":raises ValueError: if a file descriptor or file-like object is given\n"
+    "    with a flag other than :py:data:`ACL_TYPE_ACCESS`\n"
     ;
 
 /* Applies the ACL to a file */
@@ -447,8 +575,14 @@ static PyObject* ACL_applyto(PyObject* obj, PyObject* args) {
     if (!PyArg_ParseTuple(args, "O|I", &target, &type))
         return NULL;
     if ((fd = PyObject_AsFileDescriptor(target)) != -1) {
-        if((nret = acl_set_fd(fd, self->acl)) == -1) {
-          PyErr_SetFromErrno(PyExc_IOError);
+        /* acl_set_fd() always sets the access ACL; don't silently
+           apply an ACL meant as the default one in its place. */
+        if (type != ACL_TYPE_ACCESS) {
+            PyErr_SetString(PyExc_ValueError, "only ACL_TYPE_ACCESS can be"
+                            " applied to a file descriptor");
+            nret = -1;
+        } else if((nret = acl_set_fd(fd, self->acl)) == -1) {
+          PyErr_SetFromErrno(PyExc_OSError);
         }
     } else {
       // PyObject_AsFileDescriptor sets an error when failing, so clear
@@ -459,7 +593,7 @@ static PyObject* ACL_applyto(PyObject* obj, PyObject* args) {
       if(PyUnicode_FSConverter(target, &tmp)) {
         char *filename = PyBytes_AS_STRING(tmp);
         if ((nret = acl_set_file(filename, type, self->acl)) == -1) {
-            PyErr_SetFromErrnoWithFilename(PyExc_IOError, filename);
+            PyErr_SetFromErrnoWithFilename(PyExc_OSError, filename);
         }
         Py_DECREF(tmp);
       } else {
@@ -494,15 +628,15 @@ static char __valid_doc__[] =
     "the :py:data:`ACL_USER` tag type, and all group IDs must be unique\n"
     "among all entries of :py:data:`ACL_GROUP` tag type.\n"
     "\n"
-    "The method will return 1 for a valid ACL and 0 for an invalid one.\n"
-    "This has been chosen because the specification for\n"
+    "The method will return ``True`` for a valid ACL and ``False`` for an\n"
+    "invalid one. This has been chosen because the specification for\n"
     ":manpage:`acl_valid(3)`\n"
     "in the POSIX.1e standard documents only one possible value for errno\n"
     "in case of an invalid ACL, so we can't differentiate between\n"
     "classes of errors. Other suggestions are welcome.\n"
     "\n"
-    ":return: 0 or 1\n"
-    ":rtype: integer\n"
+    ":return: ``True`` if the ACL is valid, ``False`` otherwise\n"
+    ":rtype: bool\n"
     ;
 
 /* Checks the ACL for validity */
@@ -517,6 +651,90 @@ static PyObject* ACL_valid(PyObject* obj, PyObject* args) {
 }
 
 #ifdef HAVE_ACL_COPY_EXT
+#ifndef HAVE_LINUX
+#error "checked_copy_int() assumes libacl's external format"
+#endif
+/* The most entries a POSIX ACL can have on Linux: the extended
+   attribute holding it is at most 64 KiB (XATTR_SIZE_MAX), with a
+   4-byte header and 8 bytes per entry. */
+#define MAX_ACL_ENTRIES 8191
+
+/* Returns the size of the external representation of an ACL with
+   MAX_ACL_ENTRIES entries, or -1 with errno set on failure. The entry
+   size is libacl's own and platform-specific, so measure it. */
+static Py_ssize_t max_external_size(void) {
+    static Py_ssize_t max_size = 0;
+    acl_t acl;
+    acl_entry_t entry;
+    ssize_t empty, one = -1;
+    int saved_errno;
+
+    if(max_size != 0)
+        return max_size;
+    if((acl = acl_init(1)) == NULL)
+        return -1;  /* LCOV_EXCL_LINE */
+    if((empty = acl_size(acl)) != -1 &&
+       acl_create_entry(&acl, &entry) != -1)
+        one = acl_size(acl);
+    saved_errno = errno;
+    acl_free(acl);
+    if(empty == -1 || one == -1) {
+        errno = saved_errno;  /* LCOV_EXCL_LINE */
+        return -1;            /* LCOV_EXCL_LINE */
+    }
+    max_size = empty + (Py_ssize_t)MAX_ACL_ENTRIES * (one - empty);
+    return max_size;
+}
+
+/* Imports an ACL from its external representation, checking first
+   that the buffer is as long as it claims to be.
+
+   acl_copy_int() takes no length: libacl's external format starts
+   with a size_t holding its total size, and acl_copy_int() trusts it,
+   so a short buffer made it read past the end of the Python object.
+
+   The size is also capped: libacl sorts the entries using a stack
+   array of one pointer per entry (alloca in __acl_reorder_obj_p), so
+   a huge, but well-formed, buffer overflowed the C stack.
+
+   Sets a Python exception and returns NULL on failure. */
+static acl_t checked_copy_int(const void *buf, Py_ssize_t bufsize) {
+    size_t declared;
+    Py_ssize_t max_size;
+    void *copy = NULL;
+    acl_t ret;
+
+    if((max_size = max_external_size()) == -1) {
+        PyErr_SetFromErrno(PyExc_OSError);  /* LCOV_EXCL_LINE */
+        return NULL;                        /* LCOV_EXCL_LINE */
+    }
+
+    if(bufsize < (Py_ssize_t)sizeof(declared)) {
+        errno = EINVAL;
+        PyErr_SetFromErrno(PyExc_OSError);
+        return NULL;
+    }
+    memcpy(&declared, buf, sizeof(declared));
+    if(declared != (size_t)bufsize || bufsize > max_size) {
+        errno = EINVAL;
+        PyErr_SetFromErrno(PyExc_OSError);
+        return NULL;
+    }
+    /* acl_copy_int() reads the buffer as structs, so give it an
+       aligned one; a bytes object always is, but other read-only
+       buffers (e.g. a ctypes field) may not be. */
+    if((uintptr_t)buf % sizeof(size_t) != 0) {
+        if((copy = PyMem_Malloc(bufsize)) == NULL)
+            return (acl_t)PyErr_NoMemory();  /* LCOV_EXCL_LINE */
+        memcpy(copy, buf, bufsize);
+        buf = copy;
+    }
+    if((ret = acl_copy_int(buf)) == NULL)
+        PyErr_SetFromErrno(PyExc_OSError);
+    PyMem_Free(copy);
+    return ret;
+}
+
 static PyObject* ACL_get_state(PyObject *obj, PyObject* args) {
     ACL_Object *self = (ACL_Object*) obj;
     PyObject *ret;
@@ -525,7 +743,7 @@ static PyObject* ACL_get_state(PyObject *obj, PyObject* args) {
 
     size = acl_size(self->acl);
     if(size == -1)
-        return PyErr_SetFromErrno(PyExc_IOError);  /* LCOV_EXCL_LINE */
+        return PyErr_SetFromErrno(PyExc_OSError);  /* LCOV_EXCL_LINE */
 
     if((ret = PyBytes_FromStringAndSize(NULL, size)) == NULL)
         return NULL;
@@ -534,7 +752,7 @@ static PyObject* ACL_get_state(PyObject *obj, PyObject* args) {
     if((nsize = acl_copy_ext(buf, self->acl, size)) == -1) {
         /* LCOV_EXCL_START */
         Py_DECREF(ret);
-        return PyErr_SetFromErrno(PyExc_IOError);
+        return PyErr_SetFromErrno(PyExc_OSError);
         /* LCOV_EXCL_STOP */
     }
 
@@ -552,10 +770,13 @@ static PyObject* ACL_set_state(PyObject *obj, PyObject* args) {
         return NULL;
 
     /* Try to import the external representation */
-    if((ptr = acl_copy_int(buf)) == NULL)
-        return PyErr_SetFromErrno(PyExc_IOError);
+    if((ptr = checked_copy_int(buf, bufsize)) == NULL)
+        return NULL;
 
     if(self->acl != NULL) {
+#ifdef HAVE_LEVEL2
+        invalidate_entries(self, NULL);
+#endif
         /* Ignore errors in freeing the previous acl. We already
            allocated the new acl, and the state of the previous one is
            suspect if freeing failed (in Linux's libacl, deallocating
@@ -565,6 +786,9 @@ static PyObject* ACL_set_state(PyObject *obj, PyObject* args) {
     }
 
     self->acl = ptr;
+#ifdef HAVE_LEVEL2
+    self->entry_id = ACL_FIRST_ENTRY;
+#endif
 
     Py_RETURN_NONE;
 }
@@ -592,7 +816,7 @@ static PyObject* ACL_iternext(PyObject *obj) {
     nerr = acl_get_entry(self->acl, self->entry_id, &the_entry_t);
     self->entry_id = ACL_NEXT_ENTRY;
     if(nerr == -1)
-        return PyErr_SetFromErrno(PyExc_IOError);  /* LCOV_EXCL_LINE */
+        return PyErr_SetFromErrno(PyExc_OSError);  /* LCOV_EXCL_LINE */
     else if(nerr == 0) {
         /* Docs says this is not needed */
         /*PyErr_SetObject(PyExc_StopIteration, Py_None);*/
@@ -607,6 +831,7 @@ static PyObject* ACL_iternext(PyObject *obj) {
 
     the_entry_obj->parent_acl = obj;
     Py_INCREF(obj); /* For the reference we have in entry->parent */
+    entry_link(self, the_entry_obj);
 
     return (PyObject*)the_entry_obj;
 }
@@ -626,6 +851,7 @@ static char __ACL_delete_entry_doc__[] =
 static PyObject* ACL_delete_entry(PyObject *obj, PyObject *args) {
     ACL_Object *self = (ACL_Object*)obj;
     Entry_Object *e;
+    acl_entry_t handle;
 
     if (!PyArg_ParseTuple(args, "O!", &Entry_Type, &e))
         return NULL;
@@ -635,8 +861,10 @@ static PyObject* ACL_delete_entry(PyObject *obj, PyObject *args) {
                         "Can't remove un-owned entry");
         return NULL;
     }
-    if(acl_delete_entry(self->acl, e->entry) == -1)
-        return PyErr_SetFromErrno(PyExc_IOError);
+    if((handle = get_entry_handle(e)) == NULL)
+        return NULL;
+    if(delete_and_invalidate(self, handle) == -1)
+        return PyErr_SetFromErrno(PyExc_OSError);
 
     Py_RETURN_NONE;
 }
@@ -661,9 +889,14 @@ static char __ACL_calc_mask_doc__[] =
 /* Updates the mask entry in the ACL */
 static PyObject* ACL_calc_mask(PyObject *obj, PyObject *args) {
     ACL_Object *self = (ACL_Object*)obj;
+    acl_t old = self->acl;
 
     if(acl_calc_mask(&self->acl) == -1)
-        return PyErr_SetFromErrno(PyExc_IOError);
+        return PyErr_SetFromErrno(PyExc_OSError);
+    /* The API allows the library to replace the ACL; if it did, the
+       old entries are gone. Linux's libacl never does this. */
+    if(self->acl != old)
+        invalidate_entries(self, NULL);  /* LCOV_EXCL_LINE */
 
     Py_RETURN_NONE;
 }
@@ -686,11 +919,16 @@ static char __ACL_append_doc__[] =
 static PyObject* ACL_append(PyObject *obj, PyObject *args) {
     Entry_Object* newentry;
     Entry_Object* oldentry = NULL;
+    acl_entry_t src;
     int nret;
 
     if (!PyArg_ParseTuple(args, "|O!", &Entry_Type, &oldentry)) {
         return NULL;
     }
+    /* Check before creating the new entry, which can't be taken back
+       out of the ACL by just dropping the Python object. */
+    if(oldentry != NULL && get_entry_handle(oldentry) == NULL)
+        return NULL;
 
     PyObject *new_arglist = Py_BuildValue("(O)", obj);
     if (new_arglist == NULL) {
@@ -703,11 +941,22 @@ static PyObject* ACL_append(PyObject *obj, PyObject *args) {
     }
 
     if(oldentry != NULL) {
-        nret = acl_copy_entry(newentry->entry, oldentry->entry);
+        /* Creating the entry may have invalidated the source, if the
+           library replaced the ACL object. */
+        if((src = get_entry_handle(oldentry)) == NULL) {
+            /* LCOV_EXCL_START */
+            delete_and_invalidate((ACL_Object*)obj, newentry->entry);
+            Py_DECREF(newentry);
+            return NULL;
+            /* LCOV_EXCL_STOP */
+        }
+        nret = acl_copy_entry(newentry->entry, src);
         if(nret == -1) {
             /* LCOV_EXCL_START */
+            PyErr_SetFromErrno(PyExc_OSError);
+            delete_and_invalidate((ACL_Object*)obj, newentry->entry);
             Py_DECREF(newentry);
-            return PyErr_SetFromErrno(PyExc_IOError);
+            return NULL;
            /* LCOV_EXCL_STOP */
         }
     }
@@ -744,14 +993,14 @@ static int get_tag_qualifier(acl_entry_t entry, tag_qual *tq) {
 
     if(acl_get_tag_type(entry, &tq->tag) == -1) {
         /* LCOV_EXCL_START */
-        PyErr_SetFromErrno(PyExc_IOError);
+        PyErr_SetFromErrno(PyExc_OSError);
         return -1;
         /* LCOV_EXCL_STOP */
     }
     if (tq->tag == ACL_USER || tq->tag == ACL_GROUP) {
         if((p = acl_get_qualifier(entry)) == NULL) {
             /* LCOV_EXCL_START */
-            PyErr_SetFromErrno(PyExc_IOError);
+            PyErr_SetFromErrno(PyExc_OSError);
             return -1;
             /* LCOV_EXCL_STOP */
         }
@@ -790,15 +1039,21 @@ static PyObject* Entry_new(PyTypeObject* type, PyObject* args,
 
     entry = (Entry_Object*)newentry;
 
+    acl_t old = parent->acl;
     if(acl_create_entry(&parent->acl, &entry->entry) == -1) {
         /* LCOV_EXCL_START */
-        PyErr_SetFromErrno(PyExc_IOError);
+        PyErr_SetFromErrno(PyExc_OSError);
         Py_DECREF(newentry);
         return NULL;
         /* LCOV_EXCL_STOP */
     }
+    /* As in calc_mask: if the library replaced the ACL, the existing
+       entries are gone. Linux's libacl never does this. */
+    if(parent->acl != old)
+        invalidate_entries(parent, NULL);  /* LCOV_EXCL_LINE */
     Py_INCREF(parent);
     entry->parent_acl = (PyObject*)parent;
+    entry_link(parent, entry);
     return newentry;
 }
 
@@ -825,6 +1080,7 @@ static void Entry_dealloc(PyObject* obj) {
 
     PyErr_Fetch(&err_type, &err_value, &err_traceback);
     if(self->parent_acl != NULL) {
+        entry_unlink(self);
         Py_DECREF(self->parent_acl);
         self->parent_acl = NULL;
     }
@@ -836,9 +1092,12 @@ static void Entry_dealloc(PyObject* obj) {
 static PyObject* Entry_str(PyObject *obj) {
     PyObject *format, *kind;
     Entry_Object *self = (Entry_Object*) obj;
+    acl_entry_t handle;
     tag_qual tq;
 
-    if(get_tag_qualifier(self->entry, &tq) < 0) {
+    if((handle = get_entry_handle(self)) == NULL)
+        return NULL;
+    if(get_tag_qualifier(handle, &tq) < 0) {
         return NULL;
     }
 
@@ -891,16 +1150,28 @@ static PyObject* Entry_str(PyObject *obj) {
 /* Sets the tag type of the entry */
 static int Entry_set_tag_type(PyObject* obj, PyObject* value, void* arg) {
     Entry_Object *self = (Entry_Object*) obj;
+    acl_entry_t handle;
+    long tag;
 
     ENTRY_SET_CHECK(self, "tag type", value);
+    if((handle = get_entry_handle(self)) == NULL)
+        return -1;
 
     if(!PyLong_Check(value)) {
         PyErr_SetString(PyExc_TypeError,
                         "tag type must be integer");
         return -1;
     }
-    if(acl_set_tag_type(self->entry, (acl_tag_t)PyLong_AsLong(value)) == -1) {
-        PyErr_SetFromErrno(PyExc_IOError);
+    if((tag = PyLong_AsLong(value)) == -1 && PyErr_Occurred())
+        return -1;
+    /* Don't let a value outside acl_tag_t wrap around to a valid tag */
+    if((long)(acl_tag_t)tag != tag) {
+        errno = EINVAL;
+        PyErr_SetFromErrno(PyExc_OSError);
+        return -1;
+    }
+    if(acl_set_tag_type(handle, (acl_tag_t)tag) == -1) {
+        PyErr_SetFromErrno(PyExc_OSError);
         return -1;
     }
 
@@ -911,10 +1182,13 @@ static int Entry_set_tag_type(PyObject* obj, PyObject* value, void* arg) {
 static PyObject* Entry_get_tag_type(PyObject *obj, void* arg) {
     Entry_Object *self = (Entry_Object*) obj;
     acl_tag_t value;
+    acl_entry_t handle;
 
-    if(acl_get_tag_type(self->entry, &value) == -1) {
+    if((handle = get_entry_handle(self)) == NULL)
+        return NULL;
+    if(acl_get_tag_type(handle, &value) == -1) {
         /* LCOV_EXCL_START */
-        PyErr_SetFromErrno(PyExc_IOError);
+        PyErr_SetFromErrno(PyExc_OSError);
         return NULL;
         /* LCOV_EXCL_STOP */
     }
@@ -932,8 +1206,11 @@ static int Entry_set_qualifier(PyObject* obj, PyObject* value, void* arg) {
     gid_t gid;
     void *p;
     acl_tag_t tag;
+    acl_entry_t handle;
 
     ENTRY_SET_CHECK(self, "qualifier", value);
+    if((handle = get_entry_handle(self)) == NULL)
+        return -1;
 
     if(!PyLong_Check(value)) {
         PyErr_SetString(PyExc_TypeError,
@@ -951,9 +1228,9 @@ static int Entry_set_qualifier(PyObject* obj, PyObject* value, void* arg) {
     /* Due to how acl_set_qualifier takes its argument, we have to do
        this ugly dance with two variables and a pointer that will
        point to one of them. */
-    if(acl_get_tag_type(self->entry, &tag) == -1) {
+    if(acl_get_tag_type(handle, &tag) == -1) {
         /* LCOV_EXCL_START */
-        PyErr_SetFromErrno(PyExc_IOError);
+        PyErr_SetFromErrno(PyExc_OSError);
         return -1;
         /* LCOV_EXCL_STOP */
     }
@@ -983,9 +1260,9 @@ static int Entry_set_qualifier(PyObject* obj, PyObject* value, void* arg) {
                       "Can only set qualifiers on ACL_USER or ACL_GROUP entries");
       return -1;
     }
-    if(acl_set_qualifier(self->entry, p) == -1) {
+    if(acl_set_qualifier(handle, p) == -1) {
         /* LCOV_EXCL_START */
-        PyErr_SetFromErrno(PyExc_IOError);
+        PyErr_SetFromErrno(PyExc_OSError);
         return -1;
         /* LCOV_EXCL_STOP */
     }
@@ -998,8 +1275,11 @@ static PyObject* Entry_get_qualifier(PyObject *obj, void* arg) {
     Entry_Object *self = (Entry_Object*) obj;
     unsigned long value;
     tag_qual tq;
+    acl_entry_t handle;
 
-    if(get_tag_qualifier(self->entry, &tq) < 0) {
+    if((handle = get_entry_handle(self)) == NULL)
+        return NULL;
+    if(get_tag_qualifier(handle, &tq) < 0) {
         return NULL;
     }
     if (tq.tag == ACL_USER) {
@@ -1023,10 +1303,7 @@ static PyObject* Entry_get_parent(PyObject *obj, void* arg) {
     return self->parent_acl;
 }
 
-/* Returns the a new Permset representing the permset of the entry
- * FIXME: Should return a new reference to the same object, which
- * should be created at init time!
- */
+/* Returns a Permset view for the entry */
 static PyObject* Entry_get_permset(PyObject *obj, void* arg) {
     PyObject *p;
 
@@ -1043,17 +1320,22 @@ static PyObject* Entry_get_permset(PyObject *obj, void* arg) {
 static int Entry_set_permset(PyObject* obj, PyObject* value, void* arg) {
     Entry_Object *self = (Entry_Object*)obj;
     Permset_Object *p;
+    acl_entry_t handle;
+    acl_permset_t permset;
 
     ENTRY_SET_CHECK(self, "permset", value);
 
-    if(!PyObject_IsInstance(value, (PyObject*)&Permset_Type)) {
+    if(!PyObject_TypeCheck(value, &Permset_Type)) {
         PyErr_SetString(PyExc_TypeError, "argument 1 must be posix1e.Permset");
         return -1;
     }
     p = (Permset_Object*)value;
-    if(acl_set_permset(self->entry, p->permset) == -1) {
+    if((handle = get_entry_handle(self)) == NULL ||
+       get_permset_handle(p, &permset) == -1)
+        return -1;
+    if(acl_set_permset(handle, permset) == -1) {
         /* LCOV_EXCL_START */
-        PyErr_SetFromErrno(PyExc_IOError);
+        PyErr_SetFromErrno(PyExc_OSError);
         return -1;
         /* LCOV_EXCL_STOP */
     }
@@ -1074,12 +1356,16 @@ static char __Entry_copy_doc__[] =
 static PyObject* Entry_copy(PyObject *obj, PyObject *args) {
     Entry_Object *self = (Entry_Object*)obj;
     Entry_Object *other;
+    acl_entry_t dst, src;
 
     if(!PyArg_ParseTuple(args, "O!", &Entry_Type, &other))
         return NULL;
 
-    if(acl_copy_entry(self->entry, other->entry) == -1)
-        return PyErr_SetFromErrno(PyExc_IOError);  /* LCOV_EXCL_LINE */
+    if((dst = get_entry_handle(self)) == NULL ||
+       (src = get_entry_handle(other)) == NULL)
+        return NULL;
+    if(acl_copy_entry(dst, src) == -1)
+        return PyErr_SetFromErrno(PyExc_OSError);  /* LCOV_EXCL_LINE */
 
     Py_RETURN_NONE;
 }
@@ -1096,6 +1382,9 @@ static PyObject* Permset_new(PyTypeObject* type, PyObject* args,
     if (!PyArg_ParseTuple(args, "O!", &Entry_Type, &parent)) {
         return NULL;
     }
+    /* Fail early for an entry that is already gone */
+    if(get_entry_handle(parent) == NULL)
+        return NULL;
 
     newpermset = PyType_GenericNew(type, args, keywds);
 
@@ -1104,13 +1393,6 @@ static PyObject* Permset_new(PyTypeObject* type, PyObject* args,
     }
 
     permset = (Permset_Object*)newpermset;
-
-    if(acl_get_permset(parent->entry, &permset->permset) == -1) {
-        PyErr_SetFromErrno(PyExc_IOError);
-        Py_DECREF(newpermset);
-        return NULL;
-    }
-
     permset->parent_entry = (PyObject*)parent;
     Py_INCREF(parent);
 
@@ -1151,11 +1433,20 @@ static void Permset_dealloc(PyObject* obj) {
 /* Permset string representation */
 static PyObject* Permset_str(PyObject *obj) {
     Permset_Object *self = (Permset_Object*) obj;
+    static const acl_perm_t perms[3] = {ACL_READ, ACL_WRITE, ACL_EXECUTE};
+    static const char letters[3] = {'r', 'w', 'x'};
     char pstr[3];
+    int i, ret;
+    acl_permset_t permset;
 
-    pstr[0] = get_perm(self->permset, ACL_READ) ? 'r' : '-';
-    pstr[1] = get_perm(self->permset, ACL_WRITE) ? 'w' : '-';
-    pstr[2] = get_perm(self->permset, ACL_EXECUTE) ? 'x' : '-';
+    if(get_permset_handle(self, &permset) == -1)
+        return NULL;
+    for(i = 0; i < 3; i++) {
+        /* get_perm() returns -1 on error, which is truthy */
+        if((ret = get_perm(permset, perms[i])) == -1)
+            return PyErr_SetFromErrno(PyExc_OSError);
+        pstr[i] = ret ? letters[i] : '-';
+    }
     return PyUnicode_FromStringAndSize(pstr, 3);
 }
 
@@ -1166,17 +1457,26 @@ static char __Permset_clear_doc__[] =
 /* Clears all permissions from the permset */
 static PyObject* Permset_clear(PyObject* obj, PyObject* args) {
     Permset_Object *self = (Permset_Object*) obj;
+    acl_permset_t permset;
 
-    if(acl_clear_perms(self->permset) == -1)
-        return PyErr_SetFromErrno(PyExc_IOError);  /* LCOV_EXCL_LINE */
+    if(get_permset_handle(self, &permset) == -1)
+        return NULL;
+    if(acl_clear_perms(permset) == -1)
+        return PyErr_SetFromErrno(PyExc_OSError);  /* LCOV_EXCL_LINE */
 
     Py_RETURN_NONE;
 }
 
 static PyObject* Permset_get_right(PyObject *obj, void* arg) {
     Permset_Object *self = (Permset_Object*) obj;
+    int ret;
+    acl_permset_t permset;
 
-    if(get_perm(self->permset, *(acl_perm_t*)arg)) {
+    if(get_permset_handle(self, &permset) == -1)
+        return NULL;
+    if((ret = get_perm(permset, *(acl_perm_t*)arg)) == -1)
+        return PyErr_SetFromErrno(PyExc_OSError);
+    if(ret) {
         Py_RETURN_TRUE;
     } else {
         Py_RETURN_FALSE;
@@ -1187,20 +1487,26 @@ static int Permset_set_right(PyObject* obj, PyObject* value, void* arg) {
     Permset_Object *self = (Permset_Object*) obj;
     int on;
     int nerr;
+    acl_permset_t permset;
 
+    ENTRY_SET_CHECK(self, "permission", value);
+    if(get_permset_handle(self, &permset) == -1)
+        return -1;
     if(!PyLong_Check(value)) {
         PyErr_SetString(PyExc_ValueError, "invalid argument, an integer"
                         " is expected");
         return -1;
     }
-    on = PyLong_AsLong(value);
+    /* Any int works as a boolean, without overflow or truncation */
+    if((on = PyObject_IsTrue(value)) == -1)
+        return -1;  /* LCOV_EXCL_LINE */
     if(on)
-        nerr = acl_add_perm(self->permset, *(acl_perm_t*)arg);
+        nerr = acl_add_perm(permset, *(acl_perm_t*)arg);
     else
-        nerr = acl_delete_perm(self->permset, *(acl_perm_t*)arg);
+        nerr = acl_delete_perm(permset, *(acl_perm_t*)arg);
     if(nerr == -1) {
         /* LCOV_EXCL_START */
-        PyErr_SetFromErrno(PyExc_IOError);
+        PyErr_SetFromErrno(PyExc_OSError);
         return -1;
         /* LCOV_EXCL_STOP */
     }
@@ -1218,18 +1524,21 @@ static char __Permset_add_doc__[] =
     "\n"
     ":param perm: a permission (:py:data:`ACL_WRITE`, :py:data:`ACL_READ`,\n"
     "   :py:data:`ACL_EXECUTE`, ...)\n"
-    ":raises IOError: in case the argument is not a valid descriptor\n"
+    ":raises OSError: in case the argument is not a valid descriptor\n"
     ;
 
 static PyObject* Permset_add(PyObject* obj, PyObject* args) {
     Permset_Object *self = (Permset_Object*) obj;
     int right;
+    acl_permset_t permset;
 
     if (!PyArg_ParseTuple(args, "i", &right))
         return NULL;
 
-    if(acl_add_perm(self->permset, (acl_perm_t) right) == -1)
-        return PyErr_SetFromErrno(PyExc_IOError);  /* LCOV_EXCL_LINE */
+    if(get_permset_handle(self, &permset) == -1)
+        return NULL;
+    if(acl_add_perm(permset, (acl_perm_t) right) == -1)
+        return PyErr_SetFromErrno(PyExc_OSError);  /* LCOV_EXCL_LINE */
 
     Py_RETURN_NONE;
 }
@@ -1245,18 +1554,21 @@ static char __Permset_delete_doc__[] =
     "\n"
     ":param perm: a permission (:py:data:`ACL_WRITE`, :py:data:`ACL_READ`,\n"
     "   :py:data:`ACL_EXECUTE`, ...)\n"
-    ":raises IOError: in case the argument is not a valid descriptor\n"
+    ":raises OSError: in case the argument is not a valid descriptor\n"
     ;
 
 static PyObject* Permset_delete(PyObject* obj, PyObject* args) {
     Permset_Object *self = (Permset_Object*) obj;
     int right;
+    acl_permset_t permset;
 
     if (!PyArg_ParseTuple(args, "i", &right))
         return NULL;
 
-    if(acl_delete_perm(self->permset, (acl_perm_t) right) == -1)
-        return PyErr_SetFromErrno(PyExc_IOError);  /* LCOV_EXCL_LINE */
+    if(get_permset_handle(self, &permset) == -1)
+        return NULL;
+    if(acl_delete_perm(permset, (acl_perm_t) right) == -1)
+        return PyErr_SetFromErrno(PyExc_OSError);  /* LCOV_EXCL_LINE */
 
     Py_RETURN_NONE;
 }
@@ -1270,21 +1582,24 @@ static char __Permset_test_doc__[] =
     "\n"
     ":param perm: a permission (:py:data:`ACL_WRITE`, :py:data:`ACL_READ`,\n"
     "   :py:data:`ACL_EXECUTE`, ...)\n"
-    ":rtype: Boolean\n"
-    ":raises IOError: in case the argument is not a valid descriptor\n"
+    ":rtype: bool\n"
+    ":raises OSError: in case the argument is not a valid descriptor\n"
     ;
 
 static PyObject* Permset_test(PyObject* obj, PyObject* args) {
     Permset_Object *self = (Permset_Object*) obj;
     int right;
+    acl_permset_t permset;
     int ret;
 
     if (!PyArg_ParseTuple(args, "i", &right))
         return NULL;
 
-    ret = get_perm(self->permset, (acl_perm_t) right);
+    if(get_permset_handle(self, &permset) == -1)
+        return NULL;
+    ret = get_perm(permset, (acl_perm_t) right);
     if(ret == -1)
-        return PyErr_SetFromErrno(PyExc_IOError);  /* LCOV_EXCL_LINE */
+        return PyErr_SetFromErrno(PyExc_OSError);  /* LCOV_EXCL_LINE */
 
     if(ret) {
         Py_RETURN_TRUE;
@@ -1300,20 +1615,20 @@ static char __ACL_Type_doc__[] =
     "\n"
     ".. note:: only one keyword parameter should be provided\n"
     "\n"
-    ":param string/bytes/path-like file: creates an ACL representing\n"
-    "    the access ACL of the specified file or directory.\n"
-    ":param string/bytes/path-like filedef: creates an ACL representing\n"
-    "    the default ACL of the given directory.\n"
-    ":param int/iostream fd: creates an ACL representing\n"
-    "    the access ACL of the given file descriptor.\n"
-    ":param string text: creates an ACL from a \n"
+    ":param file: path (``str``, ``bytes``, or path-like) whose access\n"
+    "    ACL is read.\n"
+    ":param filedef: path (``str``, ``bytes``, or path-like) of a\n"
+    "    directory whose default ACL is read.\n"
+    ":param fd: file descriptor (``int``) or file-like object whose\n"
+    "    access ACL is read.\n"
+    ":param str text: creates an ACL from a\n"
     "    textual description; note the ACL must be valid, which\n"
     "    means including a mask for extended ACLs, similar to\n"
     "    ``setfacl --no-mask``\n"
     ":param ACL acl: creates a copy of an existing ACL instance.\n"
     ":param int mode: creates an ACL from a numeric mode\n"
-    "    (e.g. ``mode=0644``); this is valid only when the C library\n"
-    "    provides the ``acl_from_mode call``, and\n"
+    "    (e.g. ``mode=0o644``); this is valid only when the C library\n"
+    "    provides the ``acl_from_mode`` call, and\n"
     "    note that no validation is done on the given value.\n"
     ":param bytes data: creates an ACL from a serialised form,\n"
     "    as provided by calling ``__getstate__()`` on an existing ACL\n"
@@ -1396,7 +1711,7 @@ static char __Entry_qualifier_doc__[] =
     "The qualifier of the current entry\n"
     "\n"
     "If the tag type is :py:data:`ACL_USER`, this should be a user id.\n"
-    "If the tag type if :py:data:`ACL_GROUP`, this should be a group id.\n"
+    "If the tag type is :py:data:`ACL_GROUP`, this should be a group id.\n"
     "Else it doesn't matter.\n"
     ;
 
@@ -1422,16 +1737,21 @@ static PyGetSetDef Entry_getsets[] = {
 static char __Entry_Type_doc__[] =
     "Type which represents an entry in an ACL.\n"
     "\n"
-    "The type exists only if the OS has full support for POSIX.1e\n"
-    "Can be created either by:\n"
+    "The type exists only if the OS has full support for POSIX.1e.\n"
+    "Given an existing ACL:\n\n"
+    "  >>> import posix1e\n"
+    "  >>> acl = posix1e.ACL()\n\n"
+    "An entry can be created either by:\n"
     "\n"
-    "  >>> e = posix1e.Entry(myACL) # this creates a new entry in the ACL\n"
-    "  >>> e = myACL.append() # another way for doing the same thing\n"
+    "  >>> e = posix1e.Entry(acl) # this creates a new entry in the ACL\n"
+    "  >>> e = acl.append() # another way for doing the same thing\n"
     "\n"
-    "or by:\n"
+    "or retrieved/iterated by:\n"
     "\n"
-    "  >>> for entry in myACL:\n"
-    "  ...     print entry\n"
+    "  >>> for entry in acl:\n"
+    "  ...     print(entry)\n"
+    "  ACL entry for undefined type\n"
+    "  ACL entry for undefined type\n"
     "\n"
     "Note that the Entry keeps a reference to its ACL, so even if \n"
     "you delete the ACL, it won't be cleaned up and will continue to \n"
@@ -1506,12 +1826,16 @@ static PyGetSetDef Permset_getsets[] = {
 static char __Permset_Type_doc__[] =
     "Type which represents the permission set in an ACL entry\n"
     "\n"
-    "The type exists only if the OS has full support for POSIX.1e\n"
-    "Can be retrieved either by:\n\n"
-    ">>> perms = myEntry.permset\n"
+    "The type exists only if the OS has full support for POSIX.1e.\n"
+    "Given an existing ACL entry:\n\n"
+    ">>> import posix1e\n"
+    ">>> acl = posix1e.ACL()\n"
+    ">>> entry = posix1e.Entry(acl)\n\n"
+    "Its permset can be retrieved by either of the two following calls:\n\n"
+    ">>> perms = entry.permset\n"
     "\n"
-    "or by:\n\n"
-    ">>> perms = posix1e.Permset(myEntry)\n"
+    "or:\n\n"
+    ">>> perms = posix1e.Permset(entry)\n"
     "\n"
     "Note that the Permset keeps a reference to its Entry, so even if \n"
     "you delete the entry, it won't be cleaned up and will continue to \n"
@@ -1546,22 +1870,29 @@ static char __deletedef_doc__[] =
     "a directory (the ACL which will be ANDed with the mode\n"
     "parameter to the open, creat functions).\n"
     "\n"
-    ":param string path: the directory whose default ACL should be deleted\n"
+    ":param path: path (``str``, ``bytes``, or path-like) of the directory\n"
+    "    whose default ACL should be deleted\n"
     ;
 
 /* Deletes the default ACL from a directory */
 static PyObject* aclmodule_delete_default(PyObject* obj, PyObject* args) {
+    PyObject *path;
     char *filename;
+    PyObject *ret = NULL;
 
     /* Parse the arguments */
-    if (!PyArg_ParseTuple(args, "et", NULL, &filename))
+    if (!PyArg_ParseTuple(args, "O&", PyUnicode_FSConverter, &path))
         return NULL;
+    filename = PyBytes_AS_STRING(path);
 
     if(acl_delete_def_file(filename) == -1) {
-        return PyErr_SetFromErrnoWithFilename(PyExc_IOError, filename);
+        PyErr_SetFromErrnoWithFilename(PyExc_OSError, filename);
+    } else {
+        ret = Py_None;
+        Py_INCREF(ret);
     }
-
-    Py_RETURN_NONE;
+    Py_DECREF(path);
+    return ret;
 }
 
 #ifdef HAVE_LINUX
@@ -1584,7 +1915,7 @@ static PyObject* aclmodule_has_extended(PyObject* obj, PyObject* args) {
 
     if((fd = PyObject_AsFileDescriptor(item)) != -1) {
         if((nret = acl_extended_fd(fd)) == -1) {
-            PyErr_SetFromErrno(PyExc_IOError);
+            PyErr_SetFromErrno(PyExc_OSError);
         }
     } else {
       // PyObject_AsFileDescriptor sets an error when failing, so clear
@@ -1595,7 +1926,7 @@ static PyObject* aclmodule_has_extended(PyObject* obj, PyObject* args) {
       if(PyUnicode_FSConverter(item, &tmp)) {
         char *filename = PyBytes_AS_STRING(tmp);
         if ((nret = acl_extended_file(filename)) == -1) {
-            PyErr_SetFromErrnoWithFilename(PyExc_IOError, filename);
+            PyErr_SetFromErrnoWithFilename(PyExc_OSError, filename);
         }
         Py_DECREF(tmp);
       } else {
@@ -1653,24 +1984,38 @@ static char __posix1e_doc__[] =
     "Example:\n"
     "\n"
     ">>> import posix1e\n"
-    ">>> acl1 = posix1e.ACL(file=\"file.txt\") \n"
-    ">>> print acl1\n"
+    ">>> import os\n"
+    ">>> import tempfile\n"
+    ">>> myfile = tempfile.NamedTemporaryFile()\n"
+    ">>> os.chmod(myfile.name, 0o0664)\n"
+    ">>> acl1 = posix1e.ACL(file=myfile.name)\n"
+    ">>> print(acl1)\n"
     "user::rw-\n"
     "group::rw-\n"
     "other::r--\n"
+    "<BLANKLINE>\n"
     ">>>\n"
     ">>> b = posix1e.ACL(text=\"u::rx,g::-,o::-\")\n"
-    ">>> print b\n"
+    ">>> print(b)\n"
     "user::r-x\n"
     "group::---\n"
     "other::---\n"
+    "<BLANKLINE>\n"
     ">>>\n"
-    ">>> b.applyto(\"file.txt\")\n"
-    ">>> print posix1e.ACL(file=\"file.txt\")\n"
+    ">>> b.applyto(myfile.name)\n"
+    ">>> print(posix1e.ACL(file=myfile.name))\n"
     "user::r-x\n"
     "group::---\n"
     "other::---\n"
+    "<BLANKLINE>\n"
     ">>>\n"
+    "\n"
+    ".. py:data:: ACL_TYPE_ACCESS\n\n"
+    "   Denotes an access ACL (used with :py:meth:`ACL.applyto`).\n"
+    "\n"
+    ".. py:data:: ACL_TYPE_DEFAULT\n\n"
+    "   Denotes a default ACL on a directory (used with\n"
+    "   :py:meth:`ACL.applyto`).\n"
     "\n"
     ".. py:data:: ACL_USER\n\n"
     "   Denotes a specific user entry in an ACL.\n"
@@ -1679,7 +2024,7 @@ static char __posix1e_doc__[] =
     "   Denotes the user owner entry in an ACL.\n"
     "\n"
     ".. py:data:: ACL_GROUP\n\n"
-    "   Denotes the a group entry in an ACL.\n"
+    "   Denotes a specific group entry in an ACL.\n"
     "\n"
     ".. py:data:: ACL_GROUP_OBJ\n\n"
     "   Denotes the group owner entry in an ACL.\n"
@@ -1702,6 +2047,44 @@ static char __posix1e_doc__[] =
     "\n"
     ".. py:data:: ACL_EXECUTE\n\n"
     "   Execute permission in a permission set.\n"
+    "\n"
+    ".. py:data:: ACL_MULTI_ERROR\n\n"
+    "   Returned by :py:meth:`ACL.check` when an ACL contains multiple\n"
+    "   entries of a tag type that may occur at most once (Linux only).\n"
+    "\n"
+    ".. py:data:: ACL_DUPLICATE_ERROR\n\n"
+    "   Returned by :py:meth:`ACL.check` when an ACL contains duplicate\n"
+    "   :py:data:`ACL_USER` or :py:data:`ACL_GROUP` entries with the same\n"
+    "   qualifier (Linux only).\n"
+    "\n"
+    ".. py:data:: ACL_MISS_ERROR\n\n"
+    "   Returned by :py:meth:`ACL.check` when a required entry is missing\n"
+    "   (Linux only).\n"
+    "\n"
+    ".. py:data:: ACL_ENTRY_ERROR\n\n"
+    "   Returned by :py:meth:`ACL.check` when an ACL contains an invalid\n"
+    "   entry tag type (Linux only).\n"
+    "\n"
+    ".. py:data:: TEXT_ABBREVIATE\n\n"
+    "   Option for :py:meth:`ACL.to_any_text`: use abbreviated tag names\n"
+    "   (e.g. ``u`` instead of ``user``) (Linux only).\n"
+    "\n"
+    ".. py:data:: TEXT_NUMERIC_IDS\n\n"
+    "   Option for :py:meth:`ACL.to_any_text`: format user and group IDs\n"
+    "   as decimal numbers instead of names (Linux only).\n"
+    "\n"
+    ".. py:data:: TEXT_SOME_EFFECTIVE\n\n"
+    "   Option for :py:meth:`ACL.to_any_text`: include effective-rights\n"
+    "   comments when permissions are masked (Linux only).\n"
+    "\n"
+    ".. py:data:: TEXT_ALL_EFFECTIVE\n\n"
+    "   Option for :py:meth:`ACL.to_any_text`: include effective-rights\n"
+    "   comments for all entries affected by :py:data:`ACL_MASK`\n"
+    "   (Linux only).\n"
+    "\n"
+    ".. py:data:: TEXT_SMART_INDENT\n\n"
+    "   Option for :py:meth:`ACL.to_any_text`: align effective-rights\n"
+    "   comments to the fourth tab stop (Linux only).\n"
     "\n"
     ".. py:data:: HAS_ACL_ENTRY\n\n"
     "   denotes support for level 2 and the Entry/Permset classes\n"
