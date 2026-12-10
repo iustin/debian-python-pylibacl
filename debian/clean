@@ -1,1 +1,3 @@
-*.egg-info/*
+doc/doctrees/
+doc/html/
+*.egg-info/
