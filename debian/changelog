@@ -1,3 +1,24 @@
+python-pylibacl (0.8.0-1) UNRELEASED; urgency=medium
+
+  * Acknowledge NMU (0.7.3-0.1), thanks to Adrian Bunk.
+  * New upstream release:
+    - Security and robustness fixes from a C code review, including bounds
+      checking in ACL(data=...) and unpickling, safe handling of stale
+      Entry/Permset objects, and fixing a memory leak in delete_default().
+    - Install PEP 561 type stubs (posix1e-stubs).
+    - Minimum supported Python version is now 3.9.
+  * Support cross-building and enable arm64 cross-builds in Salsa CI.
+  * Expand autopkgtests to cover all supported Python 3 versions, doctests,
+    and installed type stubs (mypy/stubtest), and report missing ACL support
+    as skippable.
+  * Refresh Hurd and badge-privacy patches for 0.8.0 and drop obsolete
+    sphinx-1.3.patch.
+  * Modernize packaging metadata and build rules (PEP 517 pybuild,
+    debhelper-compat 14, Standards-Version 4.7.4, watch v5, gbp.conf,
+    copyright, and upstream metadata).
+
+ -- Iustin Pop <iustin@debian.org>  Thu, 10 Dec 2026 20:00:00 +0100
+
 python-pylibacl (0.7.3-0.1) unstable; urgency=medium
 
   * Non-maintainer upload.
