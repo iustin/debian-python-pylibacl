@@ -1,29 +1,16 @@
-Date: Sun, 21 Jun 2009 16:37:01 -0400
-From: Barry deFreese <bdefreese@debian.org>
-To: Debian Bug Tracking System <submit@bugs.debian.org>
-Subject: Bug#534123: python-pylibacl: FTBFS on Debian GNU/Hurd [Patch]
-Reply-To: bdefreese@debian.org, 534123@bugs.debian.org
-Organization: Debian
-User-Agent: Thunderbird 2.0.0.21 (Windows/20090302)
-
-Package: python-pylibacl
-Version: 0.4.0-2
-Severity: normal
-
-Hi,
-
-python-pylibacl currently fails to build on Debian GNU/Hurd because it
-doesn't recognize GNU as an OS.  Attached is a patch to resolve this.
-
-Thanks,
-
-Barry deFreese
+Description: Recognize GNU (Hurd) in setup.py
+ Python on Debian GNU/Hurd reports os.uname()[0] == "GNU". Treat it like
+ Linux/GNU/kFreeBSD so the extension links against libacl.
+Author: Barry deFreese <bdefreese@debian.org>
+Bug-Debian: https://bugs.debian.org/534123
+Forwarded: no
+Last-Update: 2026-12-10
 --- a/setup.py
 +++ b/setup.py
-@@ -23,6 +23,10 @@
-         macros.append(("HAVE_LEVEL2", None))
- elif u_sysname == "Darwin":
-     libs.append("pthread")
+@@ -27,6 +27,10 @@
+     # doesn't implement; fail clearly instead of with a compiler error.
+     raise ValueError("macOS is not supported: it implements NFSv4-style"
+                      " extended ACLs, not POSIX.1e ACLs")
 +elif u_sysname == "GNU":
 +    macros.append(("HAVE_LINUX", None))
 +    macros.append(("HAVE_LEVEL2", None))
