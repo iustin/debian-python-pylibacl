@@ -1,4 +1,4 @@
-python-pylibacl (0.8.0-1) UNRELEASED; urgency=medium
+python-pylibacl (0.8.0-1) unstable; urgency=medium
 
   * Acknowledge NMU (0.7.3-0.1), thanks to Adrian Bunk.
   * New upstream release:
@@ -17,7 +17,7 @@ python-pylibacl (0.8.0-1) UNRELEASED; urgency=medium
     debhelper-compat 14, Standards-Version 4.7.4, watch v5, gbp.conf,
     copyright, and upstream metadata).
 
- -- Iustin Pop <iustin@debian.org>  Thu, 10 Dec 2026 20:00:00 +0100
+ -- Iustin Pop <iustin@debian.org>  Thu, 10 Dec 2026 20:39:04 +0100
 
 python-pylibacl (0.7.3-0.1) unstable; urgency=medium
 
